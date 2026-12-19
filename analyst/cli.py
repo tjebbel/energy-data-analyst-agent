@@ -1,0 +1,90 @@
+"""Command line interface.
+
+    analyst tables
+    analyst ask "Which five zones had the highest battery revenue in 2025?"
+    analyst ask "Average sales per region?" --csv sales.csv --no-demo
+    analyst ask "Top customers by revenue" --db shop.sqlite
+"""
+from __future__ import annotations
+
+import argparse
+import sys
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+from .agent import AnalystAgent
+from .data import DataStore
+from .llm import LLMConfigError, get_llm
+from .tools import AnalysisSession
+
+
+def _add_data_args(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--csv", action="append", default=[], help="CSV file to load (repeatable)")
+    parser.add_argument("--db", help="Database to attach read-only: .sqlite/.duckdb path or postgresql:// URL")
+    parser.add_argument("--no-demo", action="store_true", help="Do not load the demo energy tables")
+
+
+def _build_store(args: argparse.Namespace) -> DataStore:
+    store = DataStore()
+    if not args.no_demo:
+        store.load_demo()
+    for path in args.csv:
+        store.add_csv(path)
+    if args.db:
+        store.attach_database(args.db)
+    return store
+
+
+def main(argv: list[str] | None = None) -> int:
+    load_dotenv()
+    parser = argparse.ArgumentParser(prog="analyst", description="AI data analyst agent")
+    commands = parser.add_subparsers(dest="command", required=True)
+    tables = commands.add_parser("tables", help="List the loaded tables")
+    _add_data_args(tables)
+    ask = commands.add_parser("ask", help="Ask a question in plain language")
+    ask.add_argument("question")
+    ask.add_argument("--charts", default="charts", help="Folder for chart HTML files (default: charts)")
+    _add_data_args(ask)
+    args = parser.parse_args(argv)
+
+    store = _build_store(args)
+    if args.command == "tables":
+        print(store.schema_prompt(sample_rows=0))
+        return 0
+
+    try:
+        llm = get_llm()
+    except LLMConfigError as exc:
+        print(exc, file=sys.stderr)
+        return 2
+    session = AnalysisSession(store)
+    agent = AnalystAgent(llm, session)
+
+    def on_event(kind: str, payload) -> None:
+        if kind == "tool_start":
+            note = payload.arguments.get("purpose") or payload.arguments.get("title", "")
+            print(f"-> {payload.name}: {note}", file=sys.stderr)
+        elif kind == "tool_end" and not payload.ok:
+            print(f"   failed: {payload.output.splitlines()[0][:160]}", file=sys.stderr)
+        elif kind == "number_check":
+            print(f"   checking numbers: {', '.join(payload)}", file=sys.stderr)
+
+    result = agent.ask(args.question, on_event)
+    print()
+    print(result.answer)
+    if result.chart_ids:
+        folder = Path(args.charts)
+        folder.mkdir(parents=True, exist_ok=True)
+        for cid in result.chart_ids:
+            path = folder / f"{cid}.html"
+            session.charts[cid].write_html(path, include_plotlyjs="cdn")
+            print(f"\nChart {cid}: {path}")
+    if result.unverified:
+        print(f"\nNot found in any tool result: {', '.join(result.unverified)}", file=sys.stderr)
+    print(f"\n{len(result.steps)} steps, {result.input_tokens + result.output_tokens:,} tokens", file=sys.stderr)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

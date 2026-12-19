@@ -1,0 +1,80 @@
+{
+  "zone_year": {
+    "description": "One row per European bidding zone and year (2019-2026; 2026 is a partial year). Electricity-market metrics that drive solar and battery investment returns.",
+    "columns": {
+      "zone": "Bidding-zone code, e.g. NL, DE_LU, ES",
+      "zone_name": "Readable zone name, e.g. Netherlands",
+      "region": "Group of zones, e.g. North-West Europe, Iberia",
+      "country_code": "ISO 3166-1 alpha-3 country code",
+      "year": "Calendar year",
+      "full_year": "1 if the year is complete, 0 if partial (2026 runs to mid-November)",
+      "avg_price_eur_mwh": "Average day-ahead power price, EUR/MWh",
+      "solar_capture_rate": "Price earned by solar output divided by the average price (1.0 = solar earns the average price; 0.62 = 38% less)",
+      "negative_price_hours": "Number of hours with a negative day-ahead price",
+      "daily_spread_eur_mwh": "Average daily gap between the highest and lowest hourly price, EUR/MWh",
+      "battery_revenue_eur_per_mw": "Modelled day-ahead arbitrage revenue of a battery, EUR per MW per year",
+      "market_segment": "Market type: Flat prices, Middle ground, Solar holds value, Solar-saturated, Battery market",
+      "segment_stable_share": "Share of model runs that put the zone in the same segment (0-1)",
+      "segment_certainty": "robust or uncertain segment assignment"
+    }
+  },
+  "zone_month": {
+    "description": "One row per bidding zone and month (2019 to November 2026). Monthly version of the market metrics, including wind.",
+    "columns": {
+      "zone": "Bidding-zone code",
+      "zone_name": "Readable zone name",
+      "country_code": "ISO 3166-1 alpha-3 country code",
+      "year": "Calendar year",
+      "month_number": "Month 1-12",
+      "month": "First day of the month (YYYY-MM-DD)",
+      "avg_price_eur_mwh": "Average day-ahead power price in the month, EUR/MWh",
+      "solar_capture_rate": "Solar capture rate in the month (see zone_year)",
+      "wind_capture_rate": "Price earned by wind output divided by the average price",
+      "negative_price_hours": "Hours with a negative price in the month",
+      "daily_spread_eur_mwh": "Average daily max-min price gap in the month, EUR/MWh"
+    }
+  },
+  "battery_arbitrage": {
+    "description": "Modelled day-ahead arbitrage of a 2-hour battery (88% round-trip efficiency) per bidding zone and year: one charge and one discharge a day at the best hours.",
+    "columns": {
+      "zone": "Bidding-zone code",
+      "zone_name": "Readable zone name",
+      "year": "Calendar year",
+      "revenue_eur_per_mw": "Arbitrage revenue, EUR per MW per year",
+      "days": "Days with price data in the year",
+      "avg_daily_margin_eur_per_mw": "Average daily margin, EUR per MW",
+      "days_margin_above_100": "Days on which the margin exceeded EUR 100 per MW",
+      "storage_hours": "Battery duration in hours",
+      "round_trip_efficiency": "Share of stored energy that comes back out"
+    }
+  },
+  "solar_cannibalisation": {
+    "description": "Solar share of generation against the solar capture rate per zone and year, with a fitted line per zone: the more solar, the lower its value.",
+    "columns": {
+      "zone": "Bidding-zone code",
+      "zone_name": "Readable zone name",
+      "country_code": "ISO 3166-1 alpha-3 country code",
+      "year": "Calendar year",
+      "solar_share_pct": "Solar share of electricity generation, percent",
+      "solar_capture_rate": "Solar capture rate",
+      "avg_price_eur_mwh": "Average day-ahead price, EUR/MWh",
+      "negative_price_hours": "Hours with a negative price",
+      "fitted_capture_rate": "Capture rate on the zone's fitted line at this solar share",
+      "slope_per_pct_point": "Change in capture rate per extra percentage point of solar share (fitted per zone)"
+    }
+  },
+  "ppa_vs_merchant": {
+    "description": "Solar PPA prices (LevelTen P25 offers, Q4 2025) against what solar earned on the 2025 day-ahead market, per country.",
+    "columns": {
+      "country": "Country name",
+      "year": "Market year compared",
+      "ppa_p25_q4_2025_eur_mwh": "25th-percentile solar PPA offer price, Q4 2025, EUR/MWh",
+      "solar_capture_price_eur_mwh": "Average price earned by solar on the day-ahead market, EUR/MWh",
+      "avg_price_eur_mwh": "Average day-ahead price, EUR/MWh",
+      "solar_capture_rate": "Solar capture rate",
+      "ppa_minus_capture_price_eur_mwh": "PPA price minus solar capture price, EUR/MWh (positive = PPA paid more)",
+      "reading": "Plain-language reading of the comparison",
+      "source": "Source of the PPA price"
+    }
+  }
+}

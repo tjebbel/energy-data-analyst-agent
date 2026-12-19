@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "energy-data-analyst-agent"
+version = "0.1.0"
+description = "AI data analyst agent: ask questions about energy-market data in plain English and get SQL, Python analysis and charts."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+authors = [{ name = "Tjebbe Lodeizen" }]
+dependencies = [
+    "anthropic>=2.0",
+    "openai>=2.0",
+    "duckdb>=1.2",
+    "pandas>=2.2",
+    "pyarrow>=17",
+    "plotly>=6.0",
+    "scipy>=1.13",
+    "streamlit>=1.45",
+    "python-dotenv>=1.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[project.scripts]
+analyst = "analyst.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["analyst*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
