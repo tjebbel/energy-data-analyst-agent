@@ -1,0 +1,202 @@
+# Semantic model for the demo data: what the metrics mean, rules for using them, and verified queries.
+#
+# Text-to-SQL fails quietly: a wrong join or the wrong one of two similar columns still returns a
+# number. A semantic model gives the agent agreed definitions, and verified queries (question + SQL
+# checked by a person) give it worked examples. The same verified queries are the evaluation set:
+# `analyst eval` runs each question and checks the answer against the result of its SQL, leaving
+# that query out of the examples so the agent cannot copy it.
+
+name: European power markets and storage economics
+description: >
+  Day-ahead electricity-market metrics per European bidding zone (2019 to November 2026), modelled
+  battery revenues, solar cannibalisation and solar PPA prices. Built from public data
+  (ENTSO-E/Energy-Charts prices, Ember generation, LevelTen PPA index) in the
+  solar-storage-investment-lab project.
+
+rules:
+  - Annual comparisons use complete years only (zone_year.full_year = 1). 2026 runs to mid-November; say so whenever you use it.
+  - zone is the bidding-zone code (NL, DE-LU, IT-North, SE3). Several countries have more than one zone (Italy, Sweden, Denmark, Norway); a country is not a zone.
+  - Rates (solar_capture_rate, wind_capture_rate) are ratios. 0.615 means solar earned 61.5% of the average price. Report them as percentages, and changes in rates as percentage points.
+  - Two battery revenue measures exist and they are not interchangeable. zone_year.battery_revenue_eur_per_mw is the realistic estimate (each day's trades are planned on yesterday's prices, and days that would lose money are skipped). battery_arbitrage.revenue_eur_per_mw is the perfect-foresight upper bound. Say which one you use.
+  - Battery figures are modelled for a 2-hour battery with one cycle a day and 88% round-trip efficiency, on day-ahead prices only (no balancing or ancillary revenue).
+  - Money is in EUR; prices in EUR/MWh; battery revenue in EUR per MW of power per year.
+
+metrics:
+  - name: average_price
+    table: zone_year (zone_month for months)
+    expr: avg_price_eur_mwh
+    unit: EUR/MWh
+    description: Average day-ahead price over all hours.
+    synonyms: [baseload price, power price, electricity price, day-ahead price]
+  - name: solar_capture_rate
+    table: zone_year, zone_month, solar_cannibalisation
+    expr: solar_capture_rate
+    unit: ratio (show as %)
+    description: Price earned by solar output divided by the average price. Falls as more solar is built (cannibalisation).
+    synonyms: [capture rate, value factor, solar value, capture ratio, cannibalisation]
+  - name: solar_capture_price
+    table: zone_year
+    expr: avg_price_eur_mwh * solar_capture_rate
+    unit: EUR/MWh
+    description: Average price earned by solar output.
+    synonyms: [capture price, solar price, merchant solar price]
+  - name: negative_price_hours
+    table: zone_year (zone_month for months)
+    expr: negative_price_hours
+    unit: hours per year
+    description: Hours with a day-ahead price below zero.
+    synonyms: [negative prices, negative hours, hours below zero]
+  - name: daily_spread
+    table: zone_year, zone_month
+    expr: daily_spread_eur_mwh
+    unit: EUR/MWh
+    description: Average gap between the highest and lowest hourly price of a day; the raw material of battery arbitrage.
+    synonyms: [spread, price spread, intraday spread, volatility]
+  - name: battery_revenue_realistic
+    table: zone_year
+    expr: battery_revenue_eur_per_mw
+    unit: EUR per MW per year
+    description: Realistic modelled arbitrage revenue of a 2-hour battery (no perfect foresight).
+    synonyms: [battery revenue, battery income, storage revenue, battery earnings]
+  - name: battery_revenue_perfect_foresight
+    table: battery_arbitrage
+    expr: revenue_eur_per_mw
+    unit: EUR per MW per year
+    description: Upper bound of 2-hour battery arbitrage, charging in the two cheapest and discharging in the two most expensive hours of each day.
+    synonyms: [perfect foresight, maximum battery revenue, upper bound, theoretical battery revenue]
+  - name: solar_share
+    table: solar_cannibalisation
+    expr: solar_share_pct
+    unit: '% of generation'
+    description: Share of electricity generation that came from solar.
+    synonyms: [solar penetration, solar share of generation, share of solar]
+  - name: ppa_gap
+    table: ppa_vs_merchant
+    expr: ppa_minus_capture_price_eur_mwh
+    unit: EUR/MWh
+    description: Solar PPA price (LevelTen P25 offer, Q4 2025) minus what solar earned on the 2025 day-ahead market. Negative means the market paid more than the PPA.
+    synonyms: [PPA premium, PPA versus market, PPA discount, PPA gap]
+
+verified_queries:
+  - name: nl_negative_hours_2025
+    question: How many hours with negative day-ahead prices did the Netherlands have in 2025?
+    sql: SELECT negative_price_hours FROM zone_year WHERE zone = 'NL' AND year = 2025
+    check: {numbers: [negative_price_hours]}
+    onboarding: true
+
+  - name: nl_capture_rate_change
+    question: By how much did the Dutch solar capture rate change between 2019 and 2025?
+    sql: |
+      SELECT (y25.solar_capture_rate - y19.solar_capture_rate) * 100 AS change_pct_points,
+             (y25.solar_capture_rate / y19.solar_capture_rate - 1) * 100 AS change_relative_pct
+      FROM zone_year y19 JOIN zone_year y25 ON y25.zone = y19.zone
+      WHERE y19.zone = 'NL' AND y19.year = 2019 AND y25.year = 2025
+    check: {any_number: [change_pct_points, change_relative_pct]}
+
+  - name: top5_battery_realistic_2025
+    question: Which five bidding zones had the highest realistic battery revenue per MW in 2025?
+    sql: |
+      SELECT zone, zone_name, battery_revenue_eur_per_mw FROM zone_year
+      WHERE year = 2025 ORDER BY battery_revenue_eur_per_mw DESC LIMIT 5
+    check: {names: [[zone_name, zone]]}
+    onboarding: true
+
+  - name: nl_battery_rank_2025
+    question: How does the Netherlands rank among all bidding zones on realistic battery revenue per MW in 2025?
+    sql: |
+      SELECT rank, zones, battery_revenue_eur_per_mw FROM (
+        SELECT zone, battery_revenue_eur_per_mw, COUNT(*) OVER () AS zones,
+               RANK() OVER (ORDER BY battery_revenue_eur_per_mw DESC) AS rank
+        FROM zone_year WHERE year = 2025) WHERE zone = 'NL'
+    check: {numbers: [rank, battery_revenue_eur_per_mw]}
+
+  - name: highest_price_2025
+    question: Which bidding zone had the highest average day-ahead price in 2025, and what was it?
+    sql: SELECT zone, zone_name, avg_price_eur_mwh FROM zone_year WHERE year = 2025 ORDER BY avg_price_eur_mwh DESC LIMIT 1
+    check: {names: [[zone_name, zone]], numbers: [avg_price_eur_mwh]}
+
+  - name: de_negative_hours_trend
+    question: How did the number of negative-price hours in Germany-Luxembourg develop between 2019 and 2025? Give both years.
+    sql: |
+      SELECT MAX(CASE WHEN year = 2019 THEN negative_price_hours END) AS hours_2019,
+             MAX(CASE WHEN year = 2025 THEN negative_price_hours END) AS hours_2025
+      FROM zone_year WHERE zone = 'DE-LU'
+    check: {numbers: [hours_2019, hours_2025]}
+
+  - name: lowest_capture_2025
+    question: Which bidding zone had the lowest solar capture rate in 2025?
+    sql: SELECT zone, zone_name, solar_capture_rate FROM zone_year WHERE year = 2025 ORDER BY solar_capture_rate LIMIT 1
+    check: {names: [[zone_name, zone]], numbers: [solar_capture_rate], percent: [solar_capture_rate]}
+
+  - name: nl_perfect_vs_realistic_2025
+    question: For the Netherlands in 2025, how much higher is the perfect-foresight battery revenue than the realistic estimate?
+    sql: |
+      SELECT b.revenue_eur_per_mw - z.battery_revenue_eur_per_mw AS difference_eur_per_mw,
+             (b.revenue_eur_per_mw / z.battery_revenue_eur_per_mw - 1) * 100 AS difference_pct
+      FROM battery_arbitrage b JOIN zone_year z USING (zone, year) WHERE zone = 'NL' AND year = 2025
+    check: {any_number: [difference_eur_per_mw, difference_pct]}
+
+  - name: nl_days_margin_above_100
+    question: On how many days in 2025 did a battery in the Netherlands earn a daily margin above 100 euro per MW?
+    sql: SELECT days_margin_above_100 FROM battery_arbitrage WHERE zone = 'NL' AND year = 2025
+    check: {numbers: [days_margin_above_100]}
+
+  - name: nl_ppa_vs_market
+    question: Did a solar PPA in the Netherlands pay more or less than the 2025 market, and by how much per MWh?
+    sql: SELECT ppa_minus_capture_price_eur_mwh, reading FROM ppa_vs_merchant WHERE country = 'Netherlands'
+    check: {numbers: [ppa_minus_capture_price_eur_mwh]}
+    onboarding: true
+
+  - name: ppa_above_market_countries
+    question: In which countries did the solar PPA price exceed what solar earned on the 2025 market?
+    sql: SELECT country FROM ppa_vs_merchant WHERE ppa_minus_capture_price_eur_mwh > 0 ORDER BY country
+    check: {names: [[country]]}
+
+  - name: nl_cannibalisation_slope
+    question: How much does the Dutch solar capture rate fall for each extra percentage point of solar share?
+    sql: SELECT DISTINCT slope_per_pct_point, slope_per_pct_point * 100 AS slope_pct_points FROM solar_cannibalisation WHERE zone = 'NL'
+    check: {any_number: [slope_per_pct_point, slope_pct_points]}
+
+  - name: nl_peak_negative_month_2025
+    question: In which month of 2025 did the Netherlands have the most negative-price hours, and how many were there?
+    sql: |
+      SELECT strftime(CAST(month AS DATE), '%B') AS month_name, negative_price_hours
+      FROM zone_month WHERE zone = 'NL' AND year = 2025 ORDER BY negative_price_hours DESC LIMIT 1
+    check: {names: [[month_name]], numbers: [negative_price_hours]}
+
+  - name: best_capture_region_2025
+    question: Which region had the highest average solar capture rate in 2025, averaged over its bidding zones?
+    sql: |
+      SELECT region, AVG(solar_capture_rate) AS avg_capture_rate FROM zone_year
+      WHERE year = 2025 GROUP BY region ORDER BY avg_capture_rate DESC LIMIT 1
+    check: {names: [[region]], numbers: [avg_capture_rate], percent: [avg_capture_rate]}
+
+  - name: zones_over_500_negative_hours
+    question: How many bidding zones had more than 500 negative-price hours in 2025?
+    sql: SELECT COUNT(*) AS zones FROM zone_year WHERE year = 2025 AND negative_price_hours > 500
+    check: {numbers: [zones]}
+
+  - name: nl_price_2026_so_far
+    question: What is the average day-ahead price in the Netherlands in 2026 so far?
+    sql: SELECT avg_price_eur_mwh FROM zone_year WHERE zone = 'NL' AND year = 2026
+    check: {numbers: [avg_price_eur_mwh]}
+
+  - name: spread_battery_correlation_2025
+    question: Across bidding zones in 2025, how strongly is the daily price spread correlated with realistic battery revenue?
+    sql: SELECT corr(daily_spread_eur_mwh, battery_revenue_eur_per_mw) AS correlation FROM zone_year WHERE year = 2025
+    check: {numbers: [correlation]}
+
+  - name: battery_market_zones_2025
+    question: How many bidding zones were classed as a battery market in 2025, and which ones?
+    sql: SELECT zone, zone_name FROM zone_year WHERE year = 2025 AND market_segment = 'Battery market' ORDER BY zone
+    check: {names: [[zone_name, zone]], count: true}
+
+  - name: nl_solar_share_2025
+    question: What share of Dutch electricity generation came from solar in 2025?
+    sql: SELECT solar_share_pct FROM solar_cannibalisation WHERE zone = 'NL' AND year = 2025
+    check: {numbers: [solar_share_pct]}
+
+  - name: nl_wind_capture_2025
+    question: What was the average monthly wind capture rate in the Netherlands in 2025?
+    sql: SELECT AVG(wind_capture_rate) AS avg_wind_capture_rate FROM zone_month WHERE zone = 'NL' AND year = 2025
+    check: {numbers: [avg_wind_capture_rate], percent: [avg_wind_capture_rate]}

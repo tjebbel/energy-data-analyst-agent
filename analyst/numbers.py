@@ -93,7 +93,7 @@ def unverified_numbers(answer: str, evidence: list[str], rel_tol: float = 0.005)
         ok = any(
             abs(v - target) <= max(tol, rel_tol * abs(target))
             for v in values
-            for target, tol in zip(targets, tolerances)
+            for target, tol in zip(targets, tolerances, strict=True)
         )
         if not ok and m.raw not in missing:
             missing.append(m.raw)

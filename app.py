@@ -10,6 +10,7 @@ from dotenv import load_dotenv
 from analyst.agent import AgentResult, AnalystAgent
 from analyst.data import DataStore
 from analyst.llm import LLMConfigError, get_llm
+from analyst.semantic import SemanticModel
 from analyst.tools import AnalysisSession
 
 load_dotenv()
@@ -33,7 +34,7 @@ def start_session() -> None:
     st.session_state.turns = []
     st.session_state.llm_error = None
     try:
-        st.session_state.agent = AnalystAgent(get_llm(), session)
+        st.session_state.agent = AnalystAgent(get_llm(), session, semantic=SemanticModel.load())
     except LLMConfigError as exc:
         st.session_state.agent = None
         st.session_state.llm_error = str(exc)

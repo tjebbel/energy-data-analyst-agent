@@ -12,7 +12,7 @@
       "solar_capture_rate": "Price earned by solar output divided by the average price (1.0 = solar earns the average price; 0.62 = 38% less)",
       "negative_price_hours": "Number of hours with a negative day-ahead price",
       "daily_spread_eur_mwh": "Average daily gap between the highest and lowest hourly price, EUR/MWh",
-      "battery_revenue_eur_per_mw": "Modelled day-ahead arbitrage revenue of a battery, EUR per MW per year",
+      "battery_revenue_eur_per_mw": "Realistic modelled day-ahead arbitrage revenue of a 2-hour battery (one cycle a day, 88% round trip; each day planned on yesterday's prices, loss-making days skipped), EUR per MW per year",
       "market_segment": "Market type: Flat prices, Middle ground, Solar holds value, Solar-saturated, Battery market",
       "segment_stable_share": "Share of model runs that put the zone in the same segment (0-1)",
       "segment_certainty": "robust or uncertain segment assignment"
@@ -35,7 +35,7 @@
     }
   },
   "battery_arbitrage": {
-    "description": "Modelled day-ahead arbitrage of a 2-hour battery (88% round-trip efficiency) per bidding zone and year: one charge and one discharge a day at the best hours.",
+    "description": "Perfect-foresight upper bound of day-ahead arbitrage for a 2-hour battery (88% round-trip efficiency) per bidding zone and year: one charge in the two cheapest and one discharge in the two most expensive hours of each day. Higher than the realistic estimate in zone_year.",
     "columns": {
       "zone": "Bidding-zone code",
       "zone_name": "Readable zone name",

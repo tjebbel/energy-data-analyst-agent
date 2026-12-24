@@ -1,16 +1,29 @@
-"""Run model-written Python in a separate process with a time limit.
+"""Run model-written Python away from the app, with layered limits.
 
-The code gets the DataFrames it asks for as ``results["r1"]`` etc., plus pandas (pd),
-numpy (np) and anything installed (scipy, statsmodels...). It returns output by printing
-or by assigning ``result``. A crash or an endless loop stays out of the app, and API keys
-are removed from the child's environment.
+LLM-generated code is untrusted output: a prompt injection hidden in a question or in the data can
+turn it into an attack (PandasAI's CVE-2024-12366 was remote code execution exactly this way). So
+code never runs in the app process. Two executors:
 
-This is isolation, not a security boundary: the code runs as your user. For a
-multi-user deployment, run it in a container or microVM instead.
+``process`` (default): a separate ``python -I`` process in a temporary folder, with
+  - a minimal environment (allowlist, so API keys and tokens never reach it) and HOME set to the folder;
+  - CPU, memory and file-size limits (POSIX ``setrlimit``) and a wall-clock timeout;
+  - a PEP 578 audit hook that blocks starting processes, opening sockets, loading native libraries
+    with ctypes, reading credential files, and writing or deleting anything outside the folder.
+  Audit hooks are a tripwire, not a security boundary (native code can bypass them); this executor
+  is meant for a single user on their own machine.
+
+``docker``: the same runner inside a container with no network, a read-only root filesystem, no
+  capabilities, and memory, CPU and process limits. Use it whenever other people can send questions.
+  Build the image once with ``docker build -t analyst-sandbox -f sandbox.Dockerfile .`` and set
+  ``ANALYST_SANDBOX=docker``.
+
+The code gets the DataFrames it asks for as ``results["r1"]`` etc., plus pandas (pd) and numpy (np),
+and returns output by printing or by assigning ``result``.
 """
 from __future__ import annotations
 
 import json
+import math
 import os
 import subprocess
 import sys
@@ -21,46 +34,121 @@ from pathlib import Path
 import pandas as pd
 
 _RUNNER = r'''
-import contextlib, io, json, sys, traceback
+import contextlib, io, json, os, sys, traceback
+
+workdir = os.path.realpath(sys.argv[1])
+limits = json.loads(sys.argv[2])
+
 import numpy as np
 import pandas as pd
+import pyarrow.parquet  # noqa: F401  (loaded before the guard: it reads native libraries)
 
-workdir = sys.argv[1]
-with open(f"{workdir}/inputs.json") as fh:
+with open(os.path.join(workdir, "inputs.json")) as fh:
     names = json.load(fh)
-results = {name: pd.read_parquet(f"{workdir}/{name}.parquet") for name in names}
+results = {name: pd.read_parquet(os.path.join(workdir, f"{name}.parquet")) for name in names}
+with open(os.path.join(workdir, "code.py")) as fh:
+    code = fh.read()
+
+try:  # resource limits (POSIX only; macOS ignores the memory limit)
+    import resource
+    for res, value in ((resource.RLIMIT_CPU, limits["cpu_s"]), (resource.RLIMIT_FSIZE, limits["file_mb"] << 20),
+                       (resource.RLIMIT_AS, limits["memory_mb"] << 20)):
+        try:
+            resource.setrlimit(res, (value, value))
+        except (ValueError, OSError):
+            pass
+except ImportError:
+    pass
+
+def _install_guard():
+    import subprocess
+    def _no_processes(*args, **kwargs):
+        raise PermissionError("starting processes is blocked in the analysis sandbox")
+    try:
+        import _posixsubprocess
+        _posixsubprocess.fork_exec = _no_processes  # not audited itself, only via subprocess.Popen
+    except ImportError:  # Windows
+        pass
+    subprocess._fork_exec = _no_processes
+    blocked = frozenset({
+        "subprocess.Popen", "os.system", "os.exec", "os.posix_spawn", "os.spawn", "os.fork", "os.forkpty",
+        "os.kill", "os.killpg", "pty.spawn", "socket.__new__", "socket.connect", "socket.bind",
+        "socket.getaddrinfo", "socket.gethostbyname", "socket.sendto", "ctypes.dlopen", "ctypes.dlsym",
+        "ctypes.call_function", "ctypes.cdata", "ctypes.addressof", "ctypes.string_at", "webbrowser.open",
+    })
+    path_events = frozenset({"os.remove", "os.rmdir", "os.rename", "os.replace", "shutil.rmtree", "os.truncate",
+                             "os.chmod", "os.chown", "os.symlink", "os.link", "os.mkdir", "os.utime"})
+    secret_dirs = ("/.ssh/", "/.aws/", "/.gnupg/", "/.kube/", "/.docker/", "/.config/gcloud/", "/keychains/")
+    secret_files = (".netrc", ".git-credentials", ".pypirc", "id_rsa", "id_ed25519", ".env")
+    write_flags = os.O_WRONLY | os.O_RDWR | os.O_APPEND | os.O_CREAT | os.O_TRUNC
+
+    def real(path):
+        return os.path.realpath(os.fsdecode(path))
+
+    def inside(path):
+        p = real(path)
+        return p == workdir or p.startswith(workdir + os.sep)
+
+    def secret(path):
+        p = real(path).lower()
+        name = os.path.basename(p)
+        return any(d in p + "/" for d in secret_dirs) or name in secret_files or name.startswith(".env.")
+
+    def guard(event, args):
+        if event in blocked:
+            raise PermissionError(f"{event} is blocked in the analysis sandbox")
+        if event == "open" and args and isinstance(args[0], (str, bytes, os.PathLike)):
+            mode = args[1] if len(args) > 1 else None
+            flags = args[2] if len(args) > 2 and isinstance(args[2], int) else 0
+            if secret(args[0]):
+                raise PermissionError("reading credential files is blocked in the analysis sandbox")
+            writing = (isinstance(mode, str) and any(c in mode for c in "wax+")) or bool(flags & write_flags)
+            if writing and not inside(args[0]):
+                raise PermissionError("writing outside the sandbox folder is blocked")
+        elif event in path_events:
+            for arg in args[:2]:
+                if isinstance(arg, (str, bytes, os.PathLike)) and not inside(arg):
+                    raise PermissionError(f"{event} outside the sandbox folder is blocked")
+
+    sys.addaudithook(guard)
+
+if limits.get("guard", True):
+    _install_guard()
+
 namespace = {"pd": pd, "np": np, "results": results, "__name__": "__analysis__"}
 buffer = io.StringIO()
 status = {"ok": True}
 try:
-    with open(f"{workdir}/code.py") as fh:
-        code = fh.read()
     with contextlib.redirect_stdout(buffer):
         exec(compile(code, "<analysis>", "exec"), namespace)
-except Exception:
+except BaseException:  # includes SystemExit from the code
     status = {"ok": False, "error": traceback.format_exc(limit=4)}
 status["stdout"] = buffer.getvalue()[-6000:]
 result = namespace.get("result")
-if isinstance(result, pd.Series):
-    result = result.to_frame()
-if isinstance(result, pd.DataFrame):
-    if isinstance(result.columns, pd.MultiIndex):
-        result.columns = ["_".join(str(p) for p in col if str(p)) for col in result.columns]
-    if not isinstance(result.index, pd.RangeIndex):
-        result = result.reset_index()
-    result.columns = [str(c) for c in result.columns]
-    result.to_parquet(f"{workdir}/result.parquet", index=False)
-    status["result_kind"] = "dataframe"
-elif result is not None:
-    if getattr(result, "ndim", None) == 0 and hasattr(result, "item"):
-        result = result.item()  # numpy scalar -> plain Python number
-    status["result_kind"] = "value"
-    status["result_repr"] = repr(result)[:4000]
-with open(f"{workdir}/status.json", "w") as fh:
+try:
+    if isinstance(result, pd.Series):
+        result = result.to_frame()
+    if isinstance(result, pd.DataFrame):
+        if isinstance(result.columns, pd.MultiIndex):
+            result.columns = ["_".join(str(p) for p in col if str(p)) for col in result.columns]
+        if not isinstance(result.index, pd.RangeIndex):
+            result = result.reset_index()
+        result.columns = [str(c) for c in result.columns]
+        result.to_parquet(os.path.join(workdir, "result.parquet"), index=False)
+        status["result_kind"] = "dataframe"
+    elif result is not None:
+        if getattr(result, "ndim", None) == 0 and hasattr(result, "item"):
+            result = result.item()  # numpy scalar -> plain Python number
+        status["result_kind"] = "value"
+        status["result_repr"] = repr(result)[:4000]
+except Exception:
+    status.update(ok=False, error=traceback.format_exc(limit=3))
+with open(os.path.join(workdir, "status.json"), "w") as fh:
     json.dump(status, fh)
 '''
 
-_SECRET_MARKERS = ("API_KEY", "TOKEN", "SECRET", "PASSWORD")
+# Only these variables reach the child: default-deny, so no key or token can leak by accident.
+_ENV_ALLOWLIST = ("PATH", "LANG", "LC_ALL", "LC_CTYPE", "TZ", "SYSTEMROOT", "TEMP", "TMP")
 
 
 @dataclass
@@ -72,34 +160,78 @@ class PythonResult:
     value: str | None = None
 
 
-def _child_env() -> dict[str, str]:
-    env = {k: v for k, v in os.environ.items() if not any(marker in k.upper() for marker in _SECRET_MARKERS)}
-    env["MPLBACKEND"] = "Agg"  # never open plot windows
+@dataclass(frozen=True)
+class Limits:
+    memory_mb: int = int(os.environ.get("ANALYST_SANDBOX_MEMORY_MB", "2048"))
+    file_mb: int = 200
+    guard: bool = True
+
+
+def _child_env(workdir: Path) -> dict[str, str]:
+    env = {k: v for k, v in os.environ.items() if k in _ENV_ALLOWLIST}
+    env.update(
+        HOME=str(workdir),
+        TMPDIR=str(workdir),
+        MPLBACKEND="Agg",  # never open plot windows
+        MPLCONFIGDIR=str(workdir / ".matplotlib"),
+        OPENBLAS_NUM_THREADS="1",
+        OMP_NUM_THREADS="1",
+        MKL_NUM_THREADS="1",
+    )
     return env
 
 
-def run_python(code: str, inputs: dict[str, pd.DataFrame] | None = None, timeout_s: float = 30.0) -> PythonResult:
+def docker_command(workdir: Path, timeout_s: float, limits: Limits, image: str | None = None) -> list[str]:
+    """`docker run` for the runner: no network, read-only root, no capabilities, resource caps."""
+    image = image or os.environ.get("ANALYST_SANDBOX_IMAGE", "analyst-sandbox:latest")
+    command = [
+        "docker", "run", "--rm", "--network", "none", "--read-only",
+        "--tmpfs", "/tmp:rw,noexec,nosuid,size=256m",
+        "--memory", f"{limits.memory_mb}m", "--memory-swap", f"{limits.memory_mb}m",
+        "--cpus", "1", "--pids-limit", "64", "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
+        "-v", f"{workdir}:/work:rw", "-w", "/work",
+        "-e", "HOME=/work", "-e", "MPLBACKEND=Agg", "-e", "MPLCONFIGDIR=/work/.matplotlib",
+    ]
+    if hasattr(os, "getuid"):
+        command += ["--user", f"{os.getuid()}:{os.getgid()}"]
+    payload = json.dumps({"cpu_s": math.ceil(timeout_s) + 5, "file_mb": limits.file_mb, "memory_mb": limits.memory_mb, "guard": limits.guard})
+    return command + [image, "timeout", str(math.ceil(timeout_s)), "python", "-I", "/work/runner.py", "/work", payload]
+
+
+def run_python(
+    code: str,
+    inputs: dict[str, pd.DataFrame] | None = None,
+    timeout_s: float = 30.0,
+    executor: str | None = None,
+    limits: Limits | None = None,
+) -> PythonResult:
     inputs = inputs or {}
+    limits = limits or Limits()
+    executor = (executor or os.environ.get("ANALYST_SANDBOX", "process")).lower()
     with tempfile.TemporaryDirectory(prefix="analyst_") as tmp:
-        workdir = Path(tmp)
+        workdir = Path(tmp).resolve()
         for name, frame in inputs.items():
             frame.to_parquet(workdir / f"{name}.parquet", index=False)
         (workdir / "inputs.json").write_text(json.dumps(list(inputs)))
         (workdir / "code.py").write_text(code)
         (workdir / "runner.py").write_text(_RUNNER)
+        if executor == "docker":
+            command = docker_command(workdir, timeout_s, limits)
+            env = None
+        else:
+            payload = json.dumps({"cpu_s": math.ceil(timeout_s) + 5, "file_mb": limits.file_mb, "memory_mb": limits.memory_mb, "guard": limits.guard})
+            command = [sys.executable, "-I", str(workdir / "runner.py"), str(workdir), payload]
+            env = _child_env(workdir)
         try:
-            proc = subprocess.run(
-                [sys.executable, "-I", str(workdir / "runner.py"), str(workdir)],
-                cwd=workdir,
-                env=_child_env(),
-                capture_output=True,
-                text=True,
-                timeout=timeout_s,
-            )
+            proc = subprocess.run(command, cwd=workdir, env=env, capture_output=True, text=True, timeout=timeout_s + (30 if executor == "docker" else 0))
         except subprocess.TimeoutExpired:
             return PythonResult(ok=False, error=f"The code ran longer than {timeout_s:.0f} seconds and was stopped.")
+        except FileNotFoundError as exc:
+            return PythonResult(ok=False, error=f"Could not start the {executor} sandbox: {exc}")
         status_file = workdir / "status.json"
         if not status_file.exists():
+            if proc.returncode in (-9, 137, 124):  # killed by a limit or by `timeout`
+                return PythonResult(ok=False, error="The code was stopped: it hit the time or memory limit of the sandbox.")
             return PythonResult(ok=False, error=(proc.stderr or "The Python process failed without output.")[-3000:])
         status = json.loads(status_file.read_text())
         frame = None

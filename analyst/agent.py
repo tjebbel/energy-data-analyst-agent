@@ -7,18 +7,20 @@
 """
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Any, Callable
+from typing import Any
 
 from .llm import LLM, Message
 from .numbers import unverified_numbers
+from .semantic import SemanticModel
 from .tools import AnalysisSession, Step
 
 SYSTEM_PROMPT = """You are an expert data analyst for energy-market and investment data. You answer questions by running analyses with your tools, never from memory.
 
 # Data available
 {schema}
-
+{semantic}{examples}
 # Results from earlier in this conversation
 {results}
 
@@ -65,12 +67,20 @@ class AnalystAgent:
         max_steps: int = 10,
         check_numbers: bool = True,
         history_turns: int = 6,
+        semantic: SemanticModel | None = None,
+        examples: int = 3,
+        exclude_examples: frozenset[str] = frozenset(),
     ):
+        """semantic: metric definitions, rules and verified queries; examples: how many similar
+        verified queries to show (0 for none); exclude_examples: query names to leave out (evaluation)."""
         self.llm = llm
         self.session = session
         self.max_steps = max_steps
         self.check_numbers = check_numbers
         self.history_turns = history_turns
+        self.semantic = semantic
+        self.examples = examples
+        self.exclude_examples = frozenset(exclude_examples)
         self.history: list[Message] = []
         self._questions: list[str] = []
 
@@ -83,6 +93,8 @@ class AnalystAgent:
 
         system = SYSTEM_PROMPT.format(
             schema=session.store.schema_prompt(),
+            semantic=self._semantic_section(),
+            examples=self._examples_section(question),
             results=session.results_overview(),
         )
         messages = [*self.history[-2 * self.history_turns :], Message("user", question)]
@@ -139,6 +151,19 @@ class AnalystAgent:
         )
         emit("done", result)
         return result
+
+    def _semantic_section(self) -> str:
+        if self.semantic is None:
+            return ""
+        return f"\n# Definitions and rules (semantic model)\n{self.semantic.prompt_section()}\n"
+
+    def _examples_section(self, question: str) -> str:
+        if self.semantic is None or self.examples <= 0:
+            return ""
+        text = self.semantic.examples_section(question, self.examples, self.exclude_examples)
+        if not text:
+            return ""
+        return f"\n# Verified example queries (checked by a person; adapt them, do not copy blindly)\n{text}\n"
 
     def reset(self) -> None:
         self.history.clear()

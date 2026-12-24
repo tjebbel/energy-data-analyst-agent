@@ -16,6 +16,7 @@ from dotenv import load_dotenv
 from .agent import AnalystAgent
 from .data import DataStore
 from .llm import LLMConfigError, get_llm
+from .semantic import SemanticModel
 from .tools import AnalysisSession
 
 
@@ -45,8 +46,20 @@ def main(argv: list[str] | None = None) -> int:
     ask = commands.add_parser("ask", help="Ask a question in plain language")
     ask.add_argument("question")
     ask.add_argument("--charts", default="charts", help="Folder for chart HTML files (default: charts)")
+    ask.add_argument("--semantic", help="Semantic model YAML for your own data (the demo data has one built in)")
+    ask.add_argument("--no-semantic", action="store_true", help="Answer from the schema alone")
     _add_data_args(ask)
+    evaluate = commands.add_parser("eval", help="Score the agent on the verified queries (needs an LLM)")
+    evaluate.add_argument("--configs", default="schema,semantic,semantic+examples",
+                          help="Comma-separated: schema, semantic, semantic+examples")
+    evaluate.add_argument("--limit", type=int, help="Only the first N questions")
+    evaluate.add_argument("--out", default="eval", help="Folder for results.md and results.json")
     args = parser.parse_args(argv)
+
+    if args.command == "eval":
+        from .evaluate import main as eval_main
+
+        return eval_main(args.configs.split(","), args.limit, Path(args.out))
 
     store = _build_store(args)
     if args.command == "tables":
@@ -59,7 +72,13 @@ def main(argv: list[str] | None = None) -> int:
         print(exc, file=sys.stderr)
         return 2
     session = AnalysisSession(store)
-    agent = AnalystAgent(llm, session)
+    if args.no_semantic:
+        semantic = None
+    elif args.semantic:
+        semantic = SemanticModel.load(args.semantic)
+    else:  # the demo data ships with a semantic model; your own data needs --semantic
+        semantic = None if args.no_demo else SemanticModel.load()
+    agent = AnalystAgent(llm, session, semantic=semantic)
 
     def on_event(kind: str, payload) -> None:
         if kind == "tool_start":
