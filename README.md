@@ -4,6 +4,8 @@
 
 ![tests](https://github.com/tjebbel/energy-data-analyst-agent/actions/workflows/ci.yml/badge.svg)
 
+**[See recorded answers to the 20 evaluation questions](https://huggingface.co/spaces/Tjebbe/energy-data-analyst-agent)** (recordings from the evaluation run; the page does not call a model).
+
 It ships with five tables on European power prices, the value of solar and battery revenue (37 bidding zones, 2019 to November 2026), a semantic model that defines their metrics, and 20 verified questions to evaluate it on. It works just as well on your own CSV files or a database.
 
 > *"How does the Netherlands rank among all zones on realistic battery revenue per MW in 2025? Show a chart."*
