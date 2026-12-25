@@ -70,6 +70,23 @@ Results go to `eval/results.md` and `eval/results.json`: accuracy, median steps,
 
 The harness itself is tested without an API key: a scripted model that runs the verified SQL scores 100%, a model that guesses scores 0%, and every verified query is checked to run and return the columns its check needs.
 
+### Measured results
+
+Run on 25 December 2026 with `claude-sonnet-5-5`, all 20 questions in each configuration ([`eval/results.md`](eval/results.md), every answer in [`eval/results.json`](eval/results.json)):
+
+| Configuration | Accuracy | Median steps | Tool errors | Median seconds | Tokens per question |
+|---|---|---|---|---|---|
+| `schema` | 95% (19 of 20) | 2.5 | 0% | 9.4 | 21,761 |
+| `semantic` | 100% (20 of 20) | 2 | 0% | 11.3 | 24,537 |
+| `semantic+examples` | 95% (19 of 20) | 2 | 0% | 10.6 | 27,578 |
+
+How to read this:
+
+* **The two misses are the checker's, not the agent's.** Both are the same question (zones with more than 500 negative-price hours). The agent answered "Seven bidding zones" and listed the right seven; the checker looks for the digit 7. Counted by hand, all 60 answers state the verified values.
+* **The three configurations cannot be told apart on this set.** With a frontier model and 20 questions on five tables, schema descriptions alone are enough. The semantic model should matter more with a weaker model or a larger schema; this run does not show it.
+* **The number check flagged 14 of the 60 answers** for a figure it could not trace to a tool result. I have not yet sorted these into real slips and derived figures such as differences and rounded shares.
+* **Cost:** the whole run used 1.41 million input and 70 thousand output tokens, about $3.50 at $2 and $10 per million tokens, or 5 to 6 cents per question.
+
 ## Security
 
 LLM-generated code has to be treated as untrusted output. In 2025 PandasAI, a popular library for exactly this kind of agent, was found to allow remote code execution through prompt injection (CVE-2024-12366), and NVIDIA's AI red team showed how such guards get bypassed. So the Python tool has two executors:
