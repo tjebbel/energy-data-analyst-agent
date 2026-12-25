@@ -38,6 +38,10 @@ from .tools import AnalysisSession
 
 CONFIGS = ("schema", "semantic", "semantic+examples")
 _WORD = re.compile(r"[a-z0-9]+")
+_NUMBER_WORDS = (
+    "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen "
+    "sixteen seventeen eighteen nineteen twenty"
+).split()
 
 
 # ----------------------------------------------------------------------------- scoring
@@ -49,6 +53,10 @@ def mentions_number(answer: str, expected: float, percent: bool = False, rel_tol
     Signs are ignored (answers say "fell by 32.6 points"). With percent=True a ratio such as 0.615 may
     also appear as 61.5%."""
     targets = [abs(expected)] + ([abs(expected) * 100] if percent else [])
+    # Small counts are often written out: "Seven bidding zones".
+    if not percent and expected == int(expected) and 0 <= expected <= 20:
+        if _NUMBER_WORDS[int(expected)] in _words(answer):
+            return True
     for m in _mentions(answer):
         for target in targets:
             if abs(m.value - target) <= max(m.tolerance, rel_tol * target, 1e-9):

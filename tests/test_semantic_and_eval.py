@@ -140,3 +140,11 @@ def test_harness_reports_wrong_answers():
     results = evaluate.run(lambda: Wrong(), configs=["schema"], limit=3)
     assert [r.correct for r in results] == [False, False, False]
     assert "Wrong or incomplete answers" in evaluate.to_markdown(results, "wrong")
+
+
+def test_small_counts_written_as_words_are_accepted():
+    from analyst.evaluate import mentions_number
+
+    assert mentions_number("**Seven bidding zones** had more than 500 negative-price hours.", 7.0)
+    assert not mentions_number("Several bidding zones had more than 500 negative-price hours.", 7.0)
+    assert not mentions_number("Seven percent of hours were negative.", 0.07, percent=True)

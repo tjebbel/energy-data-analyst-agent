@@ -82,7 +82,7 @@ Run on 25 December 2026 with `claude-sonnet-5-5`, all 20 questions in each confi
 
 How to read this:
 
-* **The two misses are the checker's, not the agent's.** Both are the same question (zones with more than 500 negative-price hours). The agent answered "Seven bidding zones" and listed the right seven; the checker looks for the digit 7. Counted by hand, all 60 answers state the verified values.
+* **The two misses are the checker's, not the agent's.** Both are the same question (zones with more than 500 negative-price hours). The agent answered "Seven bidding zones" and listed the right seven; the checker looked for the digit 7. Counted by hand, all 60 answers state the verified values. The checker now accepts counts up to twenty written as words; the table shows the run as it was scored.
 * **The three configurations cannot be told apart on this set.** With a frontier model and 20 questions on five tables, schema descriptions alone are enough. The semantic model should matter more with a weaker model or a larger schema; this run does not show it.
 * **The number check flagged 14 of the 60 answers** for a figure it could not trace to a tool result. I have not yet sorted these into real slips and derived figures such as differences and rounded shares.
 * **Cost:** the whole run used 1.41 million input and 70 thousand output tokens, about $3.50 at $2 and $10 per million tokens, or 5 to 6 cents per question.
