@@ -4,7 +4,7 @@
 
 ![tests](https://github.com/tjebbel/energy-data-analyst-agent/actions/workflows/ci.yml/badge.svg)
 
-**[See recorded answers to nine evaluation questions](https://huggingface.co/spaces/Tjebbe/energy-data-analyst-agent)** (recordings from the evaluation run; the page does not call a model).
+**[See recorded answers to nine questions from an earlier evaluation](https://huggingface.co/spaces/Tjebbe/energy-data-analyst-agent)** (recordings; the page does not call a model).
 
 It ships with six tables: power prices, the value of solar and battery revenue for the 15 European bidding zones with openly licensed prices (2019 to November 2026), and the electricity mix of 31 countries. A semantic model defines their metrics, and 24 verified questions evaluate the agent. It works just as well on your own CSV files or a database.
 
@@ -74,21 +74,21 @@ The harness itself is tested without an API key: a scripted model that runs the 
 
 ### Measured results
 
-**These results are for the previous version of the data** (37 zones, five tables, 20 questions), run on 25 December 2026 with `claude-sonnet-5-5`. The current version has not been evaluated yet. Scores are in [`eval/results.md`](eval/results.md); [`eval/results.json`](eval/results.json) holds 31 of the 60 answers, because the others ranked or quoted zones whose prices are not openly licensed.
+Run on 26 December 2026 with `claude-sonnet-5-5`, all 24 questions in each configuration ([`eval/results.md`](eval/results.md), every answer in [`eval/results.json`](eval/results.json)):
 
 | Configuration | Accuracy | Median steps | Tool errors | Median seconds | Tokens per question |
 |---|---|---|---|---|---|
-| `schema` | 95% (19 of 20) | 2.5 | 0% | 9.4 | 21,761 |
-| `semantic` | 100% (20 of 20) | 2 | 0% | 11.3 | 24,537 |
-| `semantic+examples` | 95% (19 of 20) | 2 | 0% | 10.6 | 27,578 |
+| `schema` | 100% (24 of 24) | 2 | 0% | 9.6 | 23,561 |
+| `semantic` | 100% (24 of 24) | 2 | 0% | 10.0 | 31,076 |
+| `semantic+examples` | 100% (24 of 24) | 2 | 0% | 12.5 | 30,415 |
 
 How to read this:
 
-* **The two misses are the checker's, not the agent's.** Both are the same question (zones with more than 500 negative-price hours). The agent answered "Seven bidding zones" and listed the right seven; the checker looked for the digit 7. On a separate read of the answers, all 60 answers state the value the verified query returned. The checker now accepts counts up to twenty written as words; the table shows the run as it was scored.
-* **One verified value was wrong, and the agent noticed.** The table stored one slope for all of Europe (-0.0113) in a column labelled as fitted per zone, so the "verified" answer on Dutch cannibalisation was not about the Netherlands. The agent repeated the stored value, but also refitted the line itself and reported -0.0161 next to it. The column is now fitted per zone, a test refits it, and the correct Dutch value is indeed -0.0161. Verified queries are only as good as the check behind them: the SQL had been checked, the column had not.
-* **The three configurations cannot be told apart on this set.** With a frontier model and 20 questions on five tables, schema descriptions alone are enough. The semantic model should matter more with a weaker model or a larger schema; this run does not show it.
-* **The number check flagged 14 of the 60 answers** for a figure it could not trace to a tool result. These have not yet been sorted into real slips and derived figures such as differences and rounded shares.
-* **Cost:** the whole run used 1.41 million input and 70 thousand output tokens, about $3.50 at $2 and $10 per million tokens, or 5 to 6 cents per question.
+* **A perfect score mostly says the set is too easy.** Six clean tables and 24 questions with one clear answer do not challenge a frontier model. The three configurations cannot be told apart: schema descriptions alone are enough here, and the semantic model adds about a third more tokens without a measurable gain. It should matter more with a weaker model, a larger schema or ambiguous questions; this run does not show it.
+* **Correct is not the same as well written.** In roughly half of the 72 answers, the agent talks about its own checking: "my earlier answer", "the figure you flagged", "corrected answer". The user never saw that earlier answer. It comes from the number check, which sends unverified figures back to the model, and it is the first thing to fix.
+* **The number check still flagged 10 of the 72 answers** after that second round. Some are harmless, such as the "22" in "2021-22" or the "37" in a table description. They have not all been sorted into slips and false alarms.
+* **An earlier run found an error in the data.** On 25 December the same model scored 95%, 100% and 95% on 20 questions and an older dataset of 37 zones. Both misses were the checker's: it looked for the digit 7 where the agent wrote "Seven", and it now accepts number words. More important, one verified value was wrong. The table stored one slope for all of Europe (-0.0113) in a column labelled as fitted per zone. The agent repeated it, but also refitted the line and reported -0.0161 for the Netherlands. The column is now fitted per zone, a test refits it, and -0.0161 is the correct value. Verified queries are only as good as the check behind them: the SQL had been checked, the column had not.
+* **Cost:** the run used 1.96 million input and 80 thousand output tokens, about $4.70 at $2 and $10 per million tokens, or 6 to 7 cents per question.
 
 ## Security
 
