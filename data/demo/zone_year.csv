@@ -15,14 +15,6 @@ BE,Belgium,North-West Europe,BEL,2023,1,97.2699,0.783463,221,91.4975,38019.4,Sol
 BE,Belgium,North-West Europe,BEL,2024,1,70.3222,0.55612,404,92.3692,41731.6,Solar-saturated,0.6905,borderline
 BE,Belgium,North-West Europe,BEL,2025,1,82.5792,0.514177,519,111.221,54696.0,Solar-saturated,0.8745,robust
 BE,Belgium,North-West Europe,BEL,2026,0,120.486,0.569403,299,147.592,75684.5,Battery market,0.685,borderline
-BG,Bulgaria,Central & South-East Europe,BGR,2019,1,47.4806,1.03844,0,44.8487,14920.7,Flat prices,1.0,robust
-BG,Bulgaria,Central & South-East Europe,BGR,2020,1,39.2867,0.941639,0,32.8686,11571.1,Flat prices,1.0,robust
-BG,Bulgaria,Central & South-East Europe,BGR,2021,1,108.697,0.928103,0,86.7899,37402.9,Solar holds value,1.0,robust
-BG,Bulgaria,Central & South-East Europe,BGR,2022,1,252.837,0.953625,0,241.66,91814.5,Battery market,1.0,robust
-BG,Bulgaria,Central & South-East Europe,BGR,2023,1,103.844,0.795801,11,128.096,55387.4,Battery market,0.6595,borderline
-BG,Bulgaria,Central & South-East Europe,BGR,2024,1,102.57,0.708262,55,184.674,90105.1,Battery market,1.0,robust
-BG,Bulgaria,Central & South-East Europe,BGR,2025,1,106.894,0.685772,170,166.31,80875.8,Battery market,1.0,robust
-BG,Bulgaria,Central & South-East Europe,BGR,2026,0,137.282,0.773391,162,156.598,67673.9,Battery market,1.0,robust
 CH,Switzerland,North-West Europe,CHE,2019,1,40.9137,0.910651,17,20.1314,6848.02,Flat prices,1.0,robust
 CH,Switzerland,North-West Europe,CHE,2020,1,34.0036,0.843717,75,21.8136,8752.32,Flat prices,1.0,robust
 CH,Switzerland,North-West Europe,CHE,2021,1,114.947,0.780216,41,57.8482,21281.5,Flat prices,0.574,borderline
@@ -63,30 +55,6 @@ DK2,Denmark (East),North-West Europe,DNK,2023,1,81.2572,0.822896,231,98.0107,355
 DK2,Denmark (East),North-West Europe,DNK,2024,1,70.8599,0.673589,275,104.903,42800.7,Middle ground,0.574,borderline
 DK2,Denmark (East),North-West Europe,DNK,2025,1,82.4991,0.646264,265,119.626,53990.3,Middle ground,0.3955,borderline
 DK2,Denmark (East),North-West Europe,DNK,2026,0,116.149,0.673081,91,147.36,71955.6,Battery market,1.0,robust
-EE,Estonia,Baltic states,EST,2019,1,45.865,0.994468,0,33.2091,12711.8,Flat prices,1.0,robust
-EE,Estonia,Baltic states,EST,2020,1,33.6898,1.21568,5,46.4796,19640.9,Flat prices,1.0,robust
-EE,Estonia,Baltic states,EST,2021,1,86.7287,0.954087,5,92.4715,33836.4,Solar holds value,1.0,robust
-EE,Estonia,Baltic states,EST,2022,1,192.813,1.05607,2,250.783,81203.8,Battery market,1.0,robust
-EE,Estonia,Baltic states,EST,2023,1,90.7931,0.786356,129,123.161,44453.7,Battery market,0.5645,borderline
-EE,Estonia,Baltic states,EST,2024,1,87.262,0.738547,183,154.75,58615.8,Battery market,1.0,robust
-EE,Estonia,Baltic states,EST,2025,1,80.4046,0.582921,201,165.461,62710.1,Battery market,1.0,robust
-EE,Estonia,Baltic states,EST,2026,0,84.8151,0.585754,46,136.178,40776.4,Battery market,0.8295,robust
-ES,Spain,Iberia,ESP,2019,1,47.7028,1.01836,0,17.1363,4728.72,Flat prices,1.0,robust
-ES,Spain,Iberia,ESP,2020,1,33.9599,0.968679,0,17.2336,5414.98,Flat prices,1.0,robust
-ES,Spain,Iberia,ESP,2021,1,111.945,0.914707,0,50.697,16053.8,Flat prices,0.8735,robust
-ES,Spain,Iberia,ESP,2022,1,167.505,0.901935,0,95.9706,32583.7,Solar holds value,1.0,robust
-ES,Spain,Iberia,ESP,2023,1,87.1057,0.835602,0,74.0019,32811.2,Solar holds value,0.7735,borderline
-ES,Spain,Iberia,ESP,2024,1,63.0489,0.672602,247,71.5241,33664.9,Middle ground,0.7355,borderline
-ES,Spain,Iberia,ESP,2025,1,65.2849,0.552896,555,98.1616,51193.9,Solar-saturated,0.7045,borderline
-ES,Spain,Iberia,ESP,2026,0,88.3452,0.511076,717,135.891,77218.3,Solar-saturated,0.887,robust
-FI,Finland,Scandinavia,FIN,2019,1,44.0402,1.10228,0,29.0092,10672.9,Flat prices,1.0,robust
-FI,Finland,Scandinavia,FIN,2020,1,28.0204,1.21213,9,40.031,16783.1,Flat prices,1.0,robust
-FI,Finland,Scandinavia,FIN,2021,1,72.3444,0.975822,5,81.5889,31945.8,Solar holds value,1.0,robust
-FI,Finland,Scandinavia,FIN,2022,1,154.031,1.22563,27,206.773,74091.2,Battery market,1.0,robust
-FI,Finland,Scandinavia,FIN,2023,1,56.4713,0.893831,467,77.1569,21793.1,Solar holds value,0.976,robust
-FI,Finland,Scandinavia,FIN,2024,1,45.5665,0.852802,725,81.779,22394.2,Solar holds value,0.83,robust
-FI,Finland,Scandinavia,FIN,2025,1,40.4904,0.890352,459,85.5738,24692.5,Solar holds value,0.9625,robust
-FI,Finland,Scandinavia,FIN,2026,0,57.4981,0.758201,60,73.7883,22431.8,Solar holds value,0.515,borderline
 FR,France,North-West Europe,FRA,2019,1,39.4511,0.957051,27,27.3866,10343.3,Flat prices,1.0,robust
 FR,France,North-West Europe,FRA,2020,1,32.2042,0.927198,102,27.0667,10965.5,Flat prices,1.0,robust
 FR,France,North-West Europe,FRA,2021,1,109.176,0.863647,64,75.5844,28834.5,Solar holds value,0.867,robust
@@ -95,22 +63,6 @@ FR,France,North-West Europe,FRA,2023,1,96.8574,0.863088,147,84.7893,34997.2,Sola
 FR,France,North-West Europe,FRA,2024,1,58.0195,0.676462,352,77.0648,32648.4,Middle ground,0.616,borderline
 FR,France,North-West Europe,FRA,2025,1,61.0706,0.588029,509,89.9414,41936.1,Solar-saturated,0.578,borderline
 FR,France,North-West Europe,FRA,2026,0,97.3413,0.572773,516,136.505,70326.4,Solar-saturated,0.63,borderline
-GR,Greece,Central & South-East Europe,GRC,2019,1,63.8194,0.979067,0,28.8699,6860.25,Flat prices,1.0,robust
-GR,Greece,Central & South-East Europe,GRC,2020,1,45.0956,0.921255,2,37.9281,10665.4,Flat prices,1.0,robust
-GR,Greece,Central & South-East Europe,GRC,2021,1,116.471,0.913666,5,77.8513,29337.9,Solar holds value,1.0,robust
-GR,Greece,Central & South-East Europe,GRC,2022,1,279.921,0.938886,1,213.225,72714.5,Battery market,1.0,robust
-GR,Greece,Central & South-East Europe,GRC,2023,1,119.092,0.794646,0,122.665,47503.7,Battery market,0.5555,borderline
-GR,Greece,Central & South-East Europe,GRC,2024,1,100.892,0.70969,11,162.88,76460.9,Battery market,1.0,robust
-GR,Greece,Central & South-East Europe,GRC,2025,1,103.597,0.577355,115,162.004,80371.8,Battery market,1.0,robust
-GR,Greece,Central & South-East Europe,GRC,2026,0,121.981,0.4741,518,173.294,86347.5,Solar-saturated,1.0,robust
-HR,Croatia,Central & South-East Europe,HRV,2019,1,49.2759,1.0497,35,41.1286,14092.8,Flat prices,1.0,robust
-HR,Croatia,Central & South-East Europe,HRV,2020,1,38.0339,0.917828,23,33.2525,12185.3,Flat prices,1.0,robust
-HR,Croatia,Central & South-East Europe,HRV,2021,1,114.699,0.895797,38,80.638,29254.5,Solar holds value,0.983,robust
-HR,Croatia,Central & South-East Europe,HRV,2022,1,272.382,1.03816,5,197.873,73844.4,Battery market,1.0,robust
-HR,Croatia,Central & South-East Europe,HRV,2023,1,103.723,0.81887,94,106.636,46785.9,Solar holds value,0.5525,borderline
-HR,Croatia,Central & South-East Europe,HRV,2024,1,94.705,0.799802,194,148.521,70629.7,Battery market,1.0,robust
-HR,Croatia,Central & South-East Europe,HRV,2025,1,105.351,0.658955,257,146.658,72014.8,Battery market,0.964,robust
-HR,Croatia,Central & South-East Europe,HRV,2026,0,141.414,0.66574,217,163.725,82892.0,Battery market,1.0,robust
 HU,Hungary,Central & South-East Europe,HUN,2019,1,50.353,1.05386,0,42.5192,18223.8,Flat prices,1.0,robust
 HU,Hungary,Central & South-East Europe,HUN,2020,1,39.0056,0.891881,4,34.6102,15645.5,Flat prices,1.0,robust
 HU,Hungary,Central & South-East Europe,HUN,2021,1,113.859,0.905218,8,89.0046,37969.6,Solar holds value,1.0,robust
@@ -119,14 +71,6 @@ HU,Hungary,Central & South-East Europe,HUN,2023,1,106.814,0.806586,74,114.63,501
 HU,Hungary,Central & South-East Europe,HUN,2024,1,100.83,0.633986,262,183.7,91172.7,Battery market,0.9295,robust
 HU,Hungary,Central & South-East Europe,HUN,2025,1,108.509,0.57657,281,163.302,80919.3,Battery market,0.7855,borderline
 HU,Hungary,Central & South-East Europe,HUN,2026,0,147.858,0.582585,233,194.914,100085.0,Battery market,1.0,robust
-IT-Centre-North,Italy (Centre-North),Italy,ITA,2019,1,52.232,0.977053,0,30.0145,10758.2,Flat prices,1.0,robust
-IT-Centre-North,Italy (Centre-North),Italy,ITA,2020,1,38.7067,0.898045,0,29.2467,11489.0,Flat prices,1.0,robust
-IT-Centre-North,Italy (Centre-North),Italy,ITA,2021,1,125.402,0.872775,0,61.7266,20982.6,Solar holds value,0.523,borderline
-IT-Centre-North,Italy (Centre-North),Italy,ITA,2022,1,307.584,1.02339,0,164.818,56335.0,Battery market,1.0,robust
-IT-Centre-North,Italy (Centre-North),Italy,ITA,2023,1,128.5,0.878002,0,83.3082,31210.7,Solar holds value,0.922,robust
-IT-Centre-North,Italy (Centre-North),Italy,ITA,2024,1,109.443,0.888296,0,76.291,31464.9,Solar holds value,0.957,robust
-IT-Centre-North,Italy (Centre-North),Italy,ITA,2025,1,116.783,0.831877,0,74.4945,30728.2,Solar holds value,0.76,borderline
-IT-Centre-North,Italy (Centre-North),Italy,ITA,2026,0,161.068,0.844271,0,96.3406,37581.2,Solar holds value,0.7925,borderline
 IT-North,Italy (North),Italy,ITA,2019,1,51.248,0.993782,0,28.3526,9959.76,Flat prices,1.0,robust
 IT-North,Italy (North),Italy,ITA,2020,1,37.7907,0.915498,0,26.3816,10280.3,Flat prices,1.0,robust
 IT-North,Italy (North),Italy,ITA,2021,1,125.214,0.875999,0,60.2314,20449.0,Solar holds value,0.48,borderline
@@ -135,38 +79,6 @@ IT-North,Italy (North),Italy,ITA,2023,1,127.769,0.883121,0,79.0901,28786.3,Solar
 IT-North,Italy (North),Italy,ITA,2024,1,107.412,0.902949,0,65.9688,24593.1,Solar holds value,0.7675,borderline
 IT-North,Italy (North),Italy,ITA,2025,1,115.86,0.837833,0,68.2443,27289.5,Solar holds value,0.674,borderline
 IT-North,Italy (North),Italy,ITA,2026,0,160.352,0.848304,0,93.3792,36014.9,Solar holds value,0.816,robust
-IT-Sicily,Italy (Sicily),Italy,ITA,2019,1,62.7734,0.877477,0,72.1984,34118.1,Solar holds value,0.921,robust
-IT-Sicily,Italy (Sicily),Italy,ITA,2020,1,46.2086,0.801341,0,49.1917,21252.7,Flat prices,0.95,robust
-IT-Sicily,Italy (Sicily),Italy,ITA,2021,1,129.032,0.846548,0,74.2667,24729.4,Solar holds value,0.809,robust
-IT-Sicily,Italy (Sicily),Italy,ITA,2022,1,295.07,0.98332,0,175.332,59935.1,Battery market,1.0,robust
-IT-Sicily,Italy (Sicily),Italy,ITA,2023,1,126.06,0.844651,0,95.943,38064.4,Solar holds value,0.802,robust
-IT-Sicily,Italy (Sicily),Italy,ITA,2024,1,112.209,0.861743,0,86.7275,36178.8,Solar holds value,0.8635,robust
-IT-Sicily,Italy (Sicily),Italy,ITA,2025,1,116.07,0.797627,0,83.4207,35165.5,Solar holds value,0.6485,borderline
-IT-Sicily,Italy (Sicily),Italy,ITA,2026,0,160.162,0.739127,0,140.955,63170.3,Battery market,0.9245,robust
-IT-South,Italy (South),Italy,ITA,2019,1,50.8877,0.915236,0,32.5576,12276.9,Flat prices,1.0,robust
-IT-South,Italy (South),Italy,ITA,2020,1,39.0041,0.846609,0,31.1558,11828.6,Flat prices,1.0,robust
-IT-South,Italy (South),Italy,ITA,2021,1,123.587,0.847981,0,62.7902,20260.0,Solar holds value,0.5135,borderline
-IT-South,Italy (South),Italy,ITA,2022,1,295.813,0.983328,0,168.11,59054.3,Battery market,1.0,robust
-IT-South,Italy (South),Italy,ITA,2023,1,125.046,0.846728,0,92.2118,36583.5,Solar holds value,0.809,robust
-IT-South,Italy (South),Italy,ITA,2024,1,109.142,0.869135,0,80.8305,34102.2,Solar holds value,0.887,robust
-IT-South,Italy (South),Italy,ITA,2025,1,115.025,0.80225,0,79.5528,34070.6,Solar holds value,0.6595,borderline
-IT-South,Italy (South),Italy,ITA,2026,0,153.836,0.77661,0,114.736,50044.9,Solar holds value,0.3505,borderline
-LT,Lithuania,Baltic states,LTU,2019,1,46.1192,1.19967,0,33.4394,12914.8,Flat prices,1.0,robust
-LT,Lithuania,Baltic states,LTU,2020,1,34.0381,1.1865,5,45.3737,19288.0,Flat prices,1.0,robust
-LT,Lithuania,Baltic states,LTU,2021,1,90.4569,1.07803,5,92.1711,33709.6,Solar holds value,1.0,robust
-LT,Lithuania,Baltic states,LTU,2022,1,230.226,1.15887,2,245.413,75105.6,Battery market,1.0,robust
-LT,Lithuania,Baltic states,LTU,2023,1,94.4457,0.902972,100,122.594,42582.3,Battery market,0.554,borderline
-LT,Lithuania,Baltic states,LTU,2024,1,87.3405,0.766525,186,151.777,58006.0,Battery market,1.0,robust
-LT,Lithuania,Baltic states,LTU,2025,1,85.3221,0.572994,180,164.625,62484.9,Battery market,1.0,robust
-LT,Lithuania,Baltic states,LTU,2026,0,107.061,0.564885,71,145.615,58441.9,Battery market,1.0,robust
-LV,Latvia,Baltic states,LVA,2019,1,46.2834,1.19671,0,33.4642,13035.6,Flat prices,1.0,robust
-LV,Latvia,Baltic states,LVA,2020,1,34.0613,1.19621,5,45.4051,19081.8,Flat prices,1.0,robust
-LV,Latvia,Baltic states,LVA,2021,1,88.7852,0.944863,5,90.8729,33434.7,Solar holds value,1.0,robust
-LV,Latvia,Baltic states,LVA,2022,1,226.904,1.12608,2,245.073,76726.9,Battery market,1.0,robust
-LV,Latvia,Baltic states,LVA,2023,1,93.8985,0.897354,100,122.251,42546.5,Battery market,0.544,borderline
-LV,Latvia,Baltic states,LVA,2024,1,87.4225,0.719081,184,151.992,57960.1,Battery market,1.0,robust
-LV,Latvia,Baltic states,LVA,2025,1,85.7453,0.646157,164,164.59,61388.7,Battery market,1.0,robust
-LV,Latvia,Baltic states,LVA,2026,0,105.745,0.614073,64,145.449,59381.8,Battery market,1.0,robust
 NL,Netherlands,North-West Europe,NLD,2019,1,41.1927,0.941592,3,26.7721,8707.2,Flat prices,1.0,robust
 NL,Netherlands,North-West Europe,NLD,2020,1,32.2415,0.788146,97,31.7501,12101.5,Flat prices,1.0,robust
 NL,Netherlands,North-West Europe,NLD,2021,1,102.971,0.767121,70,85.1201,29918.1,Solar holds value,0.547,borderline
@@ -175,14 +87,6 @@ NL,Netherlands,North-West Europe,NLD,2023,1,95.8178,0.740144,315,108.943,47320.1
 NL,Netherlands,North-West Europe,NLD,2024,1,77.2892,0.602544,458,113.717,52710.1,Middle ground,0.307,borderline
 NL,Netherlands,North-West Europe,NLD,2025,1,86.8172,0.615303,584,123.819,61041.4,Battery market,0.315,borderline
 NL,Netherlands,North-West Europe,NLD,2026,0,121.035,0.586507,399,157.157,81873.7,Solar-saturated,0.5815,borderline
-NO1,Norway (Oslo),Scandinavia,NOR,2019,1,39.2854,0.945091,0,7.98334,1102.76,Flat prices,1.0,robust
-NO1,Norway (Oslo),Scandinavia,NOR,2020,1,9.28763,0.605875,5,3.70164,748.424,Flat prices,1.0,robust
-NO1,Norway (Oslo),Scandinavia,NOR,2021,1,74.6982,0.802063,5,35.9585,9018.34,Flat prices,1.0,robust
-NO1,Norway (Oslo),Scandinavia,NOR,2022,1,192.512,1.04506,0,90.0492,22081.2,Solar holds value,1.0,robust
-NO1,Norway (Oslo),Scandinavia,NOR,2023,1,66.9439,0.799247,381,41.1457,12460.9,Flat prices,1.0,robust
-NO1,Norway (Oslo),Scandinavia,NOR,2024,1,42.0317,0.726625,231,39.7081,11939.8,Flat prices,1.0,robust
-NO1,Norway (Oslo),Scandinavia,NOR,2025,1,58.3663,0.805974,57,58.2756,19577.7,Flat prices,0.5525,borderline
-NO1,Norway (Oslo),Scandinavia,NOR,2026,0,111.283,0.86996,13,67.2448,23135.8,Solar holds value,0.7265,borderline
 NO2,Norway (South),Scandinavia,NOR,2019,1,39.2642,0.949624,0,7.92808,1047.82,Flat prices,1.0,robust
 NO2,Norway (South),Scandinavia,NOR,2020,1,9.29009,0.60306,5,3.66926,733.176,Flat prices,1.0,robust
 NO2,Norway (South),Scandinavia,NOR,2021,1,75.1078,0.815381,5,32.7333,8038.71,Flat prices,1.0,robust
@@ -191,30 +95,6 @@ NO2,Norway (South),Scandinavia,NOR,2023,1,79.4391,0.865601,174,49.4536,14757.6,F
 NO2,Norway (South),Scandinavia,NOR,2024,1,50.1236,0.755526,206,46.9781,14523.0,Flat prices,1.0,robust
 NO2,Norway (South),Scandinavia,NOR,2025,1,65.4116,0.808994,36,59.1932,22523.8,Flat prices,0.5135,borderline
 NO2,Norway (South),Scandinavia,NOR,2026,0,115.021,0.850181,55,77.1246,28798.5,Solar holds value,0.8215,robust
-NO3,Norway (Central),Scandinavia,NOR,2019,1,38.5391,0.973075,0,9.18107,1610.82,Flat prices,1.0,robust
-NO3,Norway (Central),Scandinavia,NOR,2020,1,9.45541,0.711634,0,3.87131,720.676,Flat prices,1.0,robust
-NO3,Norway (Central),Scandinavia,NOR,2021,1,41.0722,1.059,3,22.8075,5491.53,Flat prices,1.0,robust
-NO3,Norway (Central),Scandinavia,NOR,2022,1,41.9397,0.69236,14,41.3901,7264.24,Flat prices,1.0,robust
-NO3,Norway (Central),Scandinavia,NOR,2023,1,38.5556,0.857298,401,28.8837,6835.09,Flat prices,1.0,robust
-NO3,Norway (Central),Scandinavia,NOR,2024,1,28.1658,0.958866,173,23.0215,4961.5,Flat prices,1.0,robust
-NO3,Norway (Central),Scandinavia,NOR,2025,1,21.1143,0.688763,82,25.8279,4593.48,Flat prices,1.0,robust
-NO3,Norway (Central),Scandinavia,NOR,2026,0,86.0057,0.939627,2,49.8694,9405.29,Flat prices,0.911,robust
-NO4,Norway (North),Scandinavia,NOR,2019,1,38.309,0.953239,0,8.47699,1435.43,Flat prices,1.0,robust
-NO4,Norway (North),Scandinavia,NOR,2020,1,8.87572,0.651566,0,3.17402,597.101,Flat prices,1.0,robust
-NO4,Norway (North),Scandinavia,NOR,2021,1,35.0337,0.863332,3,18.8873,4411.8,Flat prices,1.0,robust
-NO4,Norway (North),Scandinavia,NOR,2022,1,24.4723,0.520188,11,22.8796,5996.43,Flat prices,1.0,robust
-NO4,Norway (North),Scandinavia,NOR,2023,1,29.9476,0.766946,375,20.3986,4792.53,Flat prices,1.0,robust
-NO4,Norway (North),Scandinavia,NOR,2024,1,23.3431,1.08581,152,15.2999,2849.99,Flat prices,1.0,robust
-NO4,Norway (North),Scandinavia,NOR,2025,1,8.7163,0.532225,142,13.0861,2579.52,Flat prices,1.0,robust
-NO4,Norway (North),Scandinavia,NOR,2026,0,32.3759,0.700027,174,35.6674,7613.56,Flat prices,1.0,robust
-NO5,Norway (West),Scandinavia,NOR,2019,1,39.2669,0.951325,0,7.83216,1035.87,Flat prices,1.0,robust
-NO5,Norway (West),Scandinavia,NOR,2020,1,9.17191,0.562985,1,3.14451,694.686,Flat prices,1.0,robust
-NO5,Norway (West),Scandinavia,NOR,2021,1,74.599,0.801408,0,34.3671,8502.57,Flat prices,1.0,robust
-NO5,Norway (West),Scandinavia,NOR,2022,1,192.062,1.08171,0,86.4548,21075.3,Solar holds value,1.0,robust
-NO5,Norway (West),Scandinavia,NOR,2023,1,67.0382,0.812458,374,36.3014,9984.67,Flat prices,1.0,robust
-NO5,Norway (West),Scandinavia,NOR,2024,1,41.0251,0.786562,142,30.5211,8497.64,Flat prices,1.0,robust
-NO5,Norway (West),Scandinavia,NOR,2025,1,46.9262,0.751181,34,36.2173,9766.97,Flat prices,1.0,robust
-NO5,Norway (West),Scandinavia,NOR,2026,0,110.273,0.92429,0,48.8622,12390.5,Flat prices,0.963,robust
 PL,Poland,Central & South-East Europe,POL,2019,1,53.46,1.13072,0,22.7695,6159.68,Flat prices,1.0,robust
 PL,Poland,Central & South-East Europe,POL,2020,1,46.6564,1.11774,0,22.8337,6319.4,Flat prices,1.0,robust
 PL,Poland,Central & South-East Europe,POL,2021,1,87.0349,0.942296,0,51.676,18007.1,Flat prices,0.833,robust
@@ -223,54 +103,6 @@ PL,Poland,Central & South-East Europe,POL,2023,1,111.657,0.90317,43,71.7406,2424
 PL,Poland,Central & South-East Europe,POL,2024,1,96.251,0.750651,197,121.537,55335.4,Battery market,0.532,borderline
 PL,Poland,Central & South-East Europe,POL,2025,1,104.301,0.644983,310,144.321,63400.2,Battery market,0.816,robust
 PL,Poland,Central & South-East Europe,POL,2026,0,129.661,0.589357,310,184.783,87759.5,Solar-saturated,0.328,borderline
-PT,Portugal,Iberia,PRT,2019,1,47.8659,1.01863,0,16.6184,4406.22,Flat prices,1.0,robust
-PT,Portugal,Iberia,PRT,2020,1,33.9862,0.97782,0,16.75,5127.13,Flat prices,1.0,robust
-PT,Portugal,Iberia,PRT,2021,1,112.021,0.959573,0,49.8905,15793.7,Flat prices,0.9105,robust
-PT,Portugal,Iberia,PRT,2022,1,167.874,0.899158,0,94.3285,31868.6,Solar holds value,0.9955,robust
-PT,Portugal,Iberia,PRT,2023,1,88.2777,0.827182,0,70.6948,30273.8,Solar holds value,0.7155,borderline
-PT,Portugal,Iberia,PRT,2024,1,63.4602,0.673001,196,69.8641,32149.7,Middle ground,0.6955,borderline
-PT,Portugal,Iberia,PRT,2025,1,66.1838,0.533993,200,95.5074,48927.6,Middle ground,1.0,robust
-PT,Portugal,Iberia,PRT,2026,0,88.7229,0.507429,573,131.551,73892.2,Solar-saturated,0.902,robust
-RO,Romania,Central & South-East Europe,ROU,2019,1,50.4041,1.04487,0,48.4804,20664.8,Flat prices,0.9795,robust
-RO,Romania,Central & South-East Europe,ROU,2020,1,39.4894,0.921774,0,35.7147,15444.0,Flat prices,1.0,robust
-RO,Romania,Central & South-East Europe,ROU,2021,0,111.736,0.900433,0,97.6061,42081.5,Solar holds value,0.9675,robust
-RO,Romania,Central & South-East Europe,ROU,2022,1,265.289,0.995055,0,239.013,89686.6,Battery market,1.0,robust
-RO,Romania,Central & South-East Europe,ROU,2023,1,103.736,0.801721,32,128.74,55426.2,Battery market,0.673,borderline
-RO,Romania,Central & South-East Europe,ROU,2024,1,103.538,0.656731,85,188.752,93544.5,Battery market,1.0,robust
-RO,Romania,Central & South-East Europe,ROU,2025,1,108.16,0.595609,196,164.884,80346.5,Battery market,1.0,robust
-RO,Romania,Central & South-East Europe,ROU,2026,0,144.668,0.630517,184,181.835,88320.3,Battery market,1.0,robust
-RS,Serbia,Central & South-East Europe,SRB,2019,1,50.5056,1.06301,0,37.4456,17358.0,Flat prices,1.0,robust
-RS,Serbia,Central & South-East Europe,SRB,2020,1,39.0066,0.94302,0,31.2677,14406.3,Flat prices,1.0,robust
-RS,Serbia,Central & South-East Europe,SRB,2021,1,114.032,0.876122,0,77.7588,34835.2,Solar holds value,0.9125,robust
-RS,Serbia,Central & South-East Europe,SRB,2022,1,273.64,1.05992,0,179.542,74116.7,Battery market,1.0,robust
-RS,Serbia,Central & South-East Europe,SRB,2023,1,103.459,0.844139,0,98.1652,45734.3,Solar holds value,0.765,borderline
-RS,Serbia,Central & South-East Europe,SRB,2024,1,101.777,0.727124,0,151.894,77633.5,Battery market,1.0,robust
-RS,Serbia,Central & South-East Europe,SRB,2025,1,107.865,0.598948,0,146.714,76232.0,Battery market,1.0,robust
-RS,Serbia,Central & South-East Europe,SRB,2026,0,128.152,0.593766,42,162.286,79233.3,Battery market,1.0,robust
-SE1,Sweden (North),Scandinavia,SWE,2019,1,37.9419,0.959176,0,14.1882,3446.34,Flat prices,1.0,robust
-SE1,Sweden (North),Scandinavia,SWE,2020,1,14.385,0.925292,9,11.3255,2761.75,Flat prices,1.0,robust
-SE1,Sweden (North),Scandinavia,SWE,2021,1,42.4947,1.02713,12,24.1736,5874.95,Flat prices,1.0,robust
-SE1,Sweden (North),Scandinavia,SWE,2022,1,59.0583,0.809689,29,61.1593,14492.1,Solar holds value,0.3815,borderline
-SE1,Sweden (North),Scandinavia,SWE,2023,1,39.9748,0.825732,434,35.8602,9309.09,Flat prices,1.0,robust
-SE1,Sweden (North),Scandinavia,SWE,2024,1,25.0505,0.72918,627,27.7344,6862.67,Flat prices,1.0,robust
-SE1,Sweden (North),Scandinavia,SWE,2025,1,16.7143,0.680088,519,30.3261,6800.33,Flat prices,0.8305,robust
-SE1,Sweden (North),Scandinavia,SWE,2026,0,41.913,0.733395,69,48.2846,13231.7,Flat prices,0.987,robust
-SE2,Sweden (North-Central),Scandinavia,SWE,2019,1,37.942,0.97182,0,14.1882,3446.34,Flat prices,1.0,robust
-SE2,Sweden (North-Central),Scandinavia,SWE,2020,1,14.3855,0.953548,9,11.3286,2761.75,Flat prices,1.0,robust
-SE2,Sweden (North-Central),Scandinavia,SWE,2021,1,42.5563,1.04157,12,24.313,5912.07,Flat prices,1.0,robust
-SE2,Sweden (North-Central),Scandinavia,SWE,2022,1,61.9467,0.864028,29,66.9831,16348.0,Solar holds value,0.7005,borderline
-SE2,Sweden (North-Central),Scandinavia,SWE,2023,1,39.9799,0.825629,434,35.8459,9292.87,Flat prices,1.0,robust
-SE2,Sweden (North-Central),Scandinavia,SWE,2024,1,24.6414,0.738633,723,27.9615,6819.66,Flat prices,1.0,robust
-SE2,Sweden (North-Central),Scandinavia,SWE,2025,1,16.5353,0.716125,678,31.6648,6440.99,Flat prices,0.984,robust
-SE2,Sweden (North-Central),Scandinavia,SWE,2026,0,43.5488,0.761818,111,50.7168,12114.5,Flat prices,0.872,robust
-SE3,Sweden (Central),Scandinavia,SWE,2019,1,38.3614,0.964913,0,16.04,4013.05,Flat prices,1.0,robust
-SE3,Sweden (Central),Scandinavia,SWE,2020,1,21.1876,1.11312,9,29.3663,11444.4,Flat prices,1.0,robust
-SE3,Sweden (Central),Scandinavia,SWE,2021,1,66.0022,0.897758,12,71.1379,29024.7,Solar holds value,0.9635,robust
-SE3,Sweden (Central),Scandinavia,SWE,2022,1,129.214,1.21247,29,188.694,78357.6,Battery market,1.0,robust
-SE3,Sweden (Central),Scandinavia,SWE,2023,1,51.7045,0.783267,429,66.3419,21376.8,Solar holds value,0.469,borderline
-SE3,Sweden (Central),Scandinavia,SWE,2024,1,35.7681,0.600718,652,52.814,18146.0,Flat prices,0.3695,borderline
-SE3,Sweden (Central),Scandinavia,SWE,2025,1,46.2389,0.589124,345,78.9439,31869.5,Solar-saturated,0.4995,borderline
-SE3,Sweden (Central),Scandinavia,SWE,2026,0,75.367,0.63383,90,90.5037,35436.4,Middle ground,0.8875,robust
 SE4,Sweden (South),Scandinavia,SWE,2019,1,39.804,0.980144,0,21.5128,6207.68,Flat prices,1.0,robust
 SE4,Sweden (South),Scandinavia,SWE,2020,1,25.8627,1.08022,10,35.3215,14216.0,Flat prices,1.0,robust
 SE4,Sweden (South),Scandinavia,SWE,2021,1,80.5194,0.894121,12,85.2553,32734.9,Solar holds value,0.977,robust
@@ -287,11 +119,3 @@ SI,Slovenia,Central & South-East Europe,SVN,2023,1,104.386,0.808489,96,97.8984,4
 SI,Slovenia,Central & South-East Europe,SVN,2024,1,91.3008,0.670908,219,138.387,64208.3,Battery market,0.879,robust
 SI,Slovenia,Central & South-East Europe,SVN,2025,1,104.649,0.629863,268,142.731,68871.3,Battery market,0.872,robust
 SI,Slovenia,Central & South-East Europe,SVN,2026,0,140.874,0.592583,233,160.619,79708.9,Battery market,1.0,robust
-SK,Slovakia,Central & South-East Europe,SVK,2019,1,41.5056,0.985315,51,31.5105,11211.9,Flat prices,1.0,robust
-SK,Slovakia,Central & South-East Europe,SVK,2020,1,34.0219,0.874013,115,29.9532,11571.4,Flat prices,1.0,robust
-SK,Slovakia,Central & South-East Europe,SVK,2021,1,102.759,0.898037,24,82.0891,30647.4,Solar holds value,0.992,robust
-SK,Slovakia,Central & South-East Europe,SVK,2022,1,264.978,1.01341,2,204.618,71975.8,Battery market,1.0,robust
-SK,Slovakia,Central & South-East Europe,SVK,2023,1,104.733,0.820618,90,101.161,43958.3,Solar holds value,0.642,borderline
-SK,Slovakia,Central & South-East Europe,SVK,2024,1,92.9027,0.639239,288,140.95,65008.0,Battery market,0.7905,borderline
-SK,Slovakia,Central & South-East Europe,SVK,2025,1,102.698,0.553678,299,143.769,66192.4,Battery market,0.654,borderline
-SK,Slovakia,Central & South-East Europe,SVK,2026,0,138.971,0.555352,259,172.509,84748.8,Battery market,0.8885,robust

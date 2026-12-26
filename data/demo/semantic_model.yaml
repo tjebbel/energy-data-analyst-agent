@@ -8,14 +8,16 @@
 
 name: European power markets and storage economics
 description: >
-  Day-ahead electricity-market metrics per European bidding zone (2019 to November 2026), modelled
-  battery revenues, solar cannibalisation and solar PPA prices. Built from public data
-  (ENTSO-E/Energy-Charts prices, Ember generation, LevelTen PPA index) in the
-  solar-storage-investment-lab project.
+  Day-ahead electricity-market metrics for the 15 European bidding zones with openly licensed prices
+  (2019 to November 2026), modelled battery revenues, solar cannibalisation, solar PPA prices, and the
+  electricity mix of 31 European countries. Prices: Bundesnetzagentur | SMARD.de via Energy-Charts
+  (CC BY 4.0). Electricity mix: Our World in Data, mainly Ember (CC BY 4.0).
 
 rules:
   - Annual comparisons use complete years only (zone_year.full_year = 1). 2026 runs to mid-November; say so whenever you use it.
-  - zone is the bidding-zone code (NL, DE-LU, IT-North, SE3). Several countries have more than one zone (Italy, Sweden, Denmark, Norway); a country is not a zone.
+  - zone is the bidding-zone code (NL, DE-LU, IT-North, SE4). A country is not a zone. Denmark has two zones here; Italy, Norway and Sweden are covered by one of their zones only (IT-North, NO2, SE4).
+  - The price tables cover 15 zones, not all of Europe. Say "of the 15 zones in the data" when ranking.
+  - country_electricity is per country. Join it to zone tables on country_code and year, and say that a zone price is not a national average for Italy, Norway and Sweden.
   - Rates (solar_capture_rate, wind_capture_rate) are ratios. 0.615 means solar earned 61.5% of the average price. Report them as percentages, and changes in rates as percentage points.
   - Two battery revenue measures exist and they are not interchangeable. zone_year.battery_revenue_eur_per_mw is the realistic estimate (each day's trades are planned on yesterday's prices, and days that would lose money are skipped). battery_arbitrage.revenue_eur_per_mw is the perfect-foresight upper bound. Say which one you use.
   - Battery figures are modelled for a 2-hour battery with one cycle a day and 88% round-trip efficiency, on day-ahead prices only (no balancing or ancillary revenue).
@@ -74,8 +76,26 @@ metrics:
     table: ppa_vs_merchant
     expr: ppa_minus_capture_price_eur_mwh
     unit: EUR/MWh
-    description: Solar PPA price (LevelTen P25 offer, Q4 2025) minus what solar earned on the 2025 day-ahead market. Negative means the market paid more than the PPA.
+    description: Solar PPA price (LevelTen P25 offer or KYOS estimate) minus what solar earned on the 2025 day-ahead market. Negative means the market paid more than the PPA.
     synonyms: [PPA premium, PPA versus market, PPA discount, PPA gap]
+  - name: cannibalisation_slope
+    table: solar_cannibalisation
+    expr: slope_per_pct_point
+    unit: change in capture rate per percentage point (show as percentage points)
+    description: Slope of the zone's own line of capture rate on solar share, seven yearly points. Report r_squared with it.
+    synonyms: [cannibalisation effect, value drop]
+  - name: carbon_intensity
+    table: country_electricity
+    expr: carbon_intensity_g_per_kwh
+    unit: gCO2e/kWh
+    description: Greenhouse gases per kWh generated in the country.
+    synonyms: [emission intensity, CO2 intensity, grid emission factor, how clean]
+  - name: net_imports
+    table: country_electricity
+    expr: net_imports_twh
+    unit: TWh per year
+    description: Electricity imports minus exports. Negative means net exporter. Divide by demand_twh for the share of demand.
+    synonyms: [import dependence, trade balance]
 
 verified_queries:
   - name: nl_negative_hours_2025
@@ -200,3 +220,33 @@ verified_queries:
     question: What was the average monthly wind capture rate in the Netherlands in 2025?
     sql: SELECT AVG(wind_capture_rate) AS avg_wind_capture_rate FROM zone_month WHERE zone = 'NL' AND year = 2025
     check: {numbers: [avg_wind_capture_rate], percent: [avg_wind_capture_rate]}
+
+  - name: nl_carbon_intensity_change
+    question: What was the carbon intensity of Dutch electricity in 2019 and in 2025?
+    sql: |
+      SELECT MAX(CASE WHEN year = 2019 THEN carbon_intensity_g_per_kwh END) AS intensity_2019,
+             MAX(CASE WHEN year = 2025 THEN carbon_intensity_g_per_kwh END) AS intensity_2025
+      FROM country_electricity WHERE country_code = 'NLD'
+    check: {numbers: [intensity_2019, intensity_2025]}
+
+  - name: largest_net_exporter_2025
+    question: Which European country was the largest net exporter of electricity in 2025, and how much did it export on balance?
+    sql: |
+      SELECT country, -net_imports_twh AS net_exports_twh FROM country_electricity
+      WHERE year = 2025 AND net_imports_twh IS NOT NULL ORDER BY net_imports_twh LIMIT 1
+    check: {names: [[country]], numbers: [net_exports_twh]}
+
+  - name: price_intensity_correlation_2025
+    question: Across the bidding zones in 2025, how strongly does the average day-ahead price correlate with the carbon intensity of the country's electricity?
+    sql: |
+      SELECT corr(z.avg_price_eur_mwh, c.carbon_intensity_g_per_kwh) AS correlation
+      FROM zone_year z JOIN country_electricity c USING (country_code, year) WHERE z.year = 2025
+    check: {numbers: [correlation]}
+
+  - name: cleanest_country_with_price_2025
+    question: Of the countries with a bidding zone in the price data, which had the lowest carbon intensity in 2025, and what was the average price in its zone?
+    sql: |
+      SELECT c.country, c.carbon_intensity_g_per_kwh, z.avg_price_eur_mwh
+      FROM zone_year z JOIN country_electricity c USING (country_code, year)
+      WHERE z.year = 2025 ORDER BY c.carbon_intensity_g_per_kwh LIMIT 1
+    check: {names: [[country]], numbers: [avg_price_eur_mwh]}

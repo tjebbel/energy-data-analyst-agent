@@ -4,20 +4,20 @@
 
 ![tests](https://github.com/tjebbel/energy-data-analyst-agent/actions/workflows/ci.yml/badge.svg)
 
-**[See recorded answers to the 20 evaluation questions](https://huggingface.co/spaces/Tjebbe/energy-data-analyst-agent)** (recordings from the evaluation run; the page does not call a model).
+**[See recorded answers to nine evaluation questions](https://huggingface.co/spaces/Tjebbe/energy-data-analyst-agent)** (recordings from the evaluation run; the page does not call a model).
 
-It ships with five tables on European power prices, the value of solar and battery revenue (37 bidding zones, 2019 to November 2026), a semantic model that defines their metrics, and 20 verified questions to evaluate it on. It works just as well on your own CSV files or a database.
+It ships with six tables: power prices, the value of solar and battery revenue for the 15 European bidding zones with openly licensed prices (2019 to November 2026), and the electricity mix of 31 countries. A semantic model defines their metrics, and 24 verified questions evaluate the agent. It works just as well on your own CSV files or a database.
 
-> *"How does the Netherlands rank among all zones on realistic battery revenue per MW in 2025? Show a chart."*
+> *"How does the Netherlands rank among the zones on realistic battery revenue per MW in 2025? Show a chart."*
 >
-> The agent queries `zone_year`, ranks all 37 zones, draws a bar chart with the Netherlands in orange, and answers with the numbers and the result ids they came from. Click **How I got this** to see every SQL query and Python cell.
+> The agent queries `zone_year`, ranks the 15 zones, draws a bar chart with the Netherlands in orange, and answers with the numbers and the result ids they came from. Click **How I got this** to see every SQL query and Python cell.
 
 ## What makes it more than a demo
 
 | Problem with AI analysts | What this project does | Where |
 |---|---|---|
 | Text-to-SQL looks great on benchmarks and gets worse on real business data, and it fails quietly: a wrong column still returns a confident number | A **semantic model** gives the agent agreed metric definitions, units, synonyms and rules, plus **verified queries** as worked examples | [`data/demo/semantic_model.yaml`](data/demo/semantic_model.yaml), [`analyst/semantic.py`](analyst/semantic.py) |
-| Nobody knows how often the answers are right | `analyst eval` checks the agent against the 20 verified queries by running their SQL, in three configurations, with steps, tokens and cost | [`analyst/evaluate.py`](analyst/evaluate.py) |
+| Nobody knows how often the answers are right | `analyst eval` checks the agent against the 24 verified queries by running their SQL, in three configurations, with steps, tokens and cost | [`analyst/evaluate.py`](analyst/evaluate.py) |
 | Model-written Python is untrusted code: a prompt injection can turn it into an attack | The code runs in a separate process with no secrets, resource limits and an audit hook that blocks processes, network, native libraries and writes outside its folder, or in a locked-down container | [`analyst/sandbox.py`](analyst/sandbox.py), [`tests/test_sandbox_security.py`](tests/test_sandbox_security.py) |
 | LLMs make arithmetic slips | Every number in the answer must appear in a tool result; if not, the agent has to verify it with a tool | [`analyst/numbers.py`](analyst/numbers.py) |
 
@@ -51,12 +51,12 @@ flowchart TD
 
 The demo data has two battery revenue columns. `zone_year.battery_revenue_eur_per_mw` is a realistic estimate: each day's trades are planned on yesterday's prices. `battery_arbitrage.revenue_eur_per_mw` is the perfect-foresight upper bound. For the Netherlands in 2025 they are €61,041 and €71,110 per MW, 16% apart. An agent that only sees column names picks one at random and reports it with confidence. The semantic model states the difference as a rule, so the agent uses the right one and says which.
 
-The same file holds rules such as "annual comparisons use complete years only" and "rates are ratios: report them as percentages, and changes as percentage points", synonyms ("value factor" means capture rate), and 20 verified queries. Snowflake Cortex Analyst and dbt's semantic layer use the same two ideas; in dbt's 2026 benchmark, the semantic layer raised accuracy on the same questions from 90% to 98% for a frontier model, and its failures became refusals instead of wrong numbers.
+The same file holds rules such as "annual comparisons use complete years only" and "rates are ratios: report them as percentages, and changes as percentage points", synonyms ("value factor" means capture rate), and 24 verified queries. Snowflake Cortex Analyst and dbt's semantic layer use the same two ideas; in dbt's 2026 benchmark, the semantic layer raised accuracy on the same questions from 90% to 98% for a frontier model, and its failures became refusals instead of wrong numbers.
 
 ## Evaluation
 
 ```bash
-analyst eval                                  # all 20 questions, 3 configurations
+analyst eval                                  # all 24 questions, 3 configurations
 analyst eval --configs semantic+examples --limit 5
 ```
 
@@ -74,7 +74,7 @@ The harness itself is tested without an API key: a scripted model that runs the 
 
 ### Measured results
 
-Run on 25 December 2026 with `claude-sonnet-5-5`, all 20 questions in each configuration ([`eval/results.md`](eval/results.md), every answer in [`eval/results.json`](eval/results.json)):
+**These results are for the previous version of the data** (37 zones, five tables, 20 questions), run on 25 December 2026 with `claude-sonnet-5-5`. The current version has not been evaluated yet. Scores are in [`eval/results.md`](eval/results.md); [`eval/results.json`](eval/results.json) holds 31 of the 60 answers, because the others ranked or quoted zones whose prices are not openly licensed.
 
 | Configuration | Accuracy | Median steps | Tool errors | Median seconds | Tokens per question |
 |---|---|---|---|---|---|
@@ -84,7 +84,8 @@ Run on 25 December 2026 with `claude-sonnet-5-5`, all 20 questions in each confi
 
 How to read this:
 
-* **The two misses are the checker's, not the agent's.** Both are the same question (zones with more than 500 negative-price hours). The agent answered "Seven bidding zones" and listed the right seven; the checker looked for the digit 7. Counted by hand, all 60 answers state the verified values. The checker now accepts counts up to twenty written as words; the table shows the run as it was scored.
+* **The two misses are the checker's, not the agent's.** Both are the same question (zones with more than 500 negative-price hours). The agent answered "Seven bidding zones" and listed the right seven; the checker looked for the digit 7. Counted by hand, all 60 answers state the value the verified query returned. The checker now accepts counts up to twenty written as words; the table shows the run as it was scored.
+* **One verified value was wrong, and the agent noticed.** The table stored one slope for all of Europe (-0.0113) in a column I had labelled as fitted per zone, so the "verified" answer on Dutch cannibalisation was not about the Netherlands. The agent repeated the stored value, but also refitted the line itself and reported -0.0161 next to it. The column is now fitted per zone, a test refits it, and the correct Dutch value is indeed -0.0161. Verified queries are only as good as the check behind them: I had checked the SQL, not the column.
 * **The three configurations cannot be told apart on this set.** With a frontier model and 20 questions on five tables, schema descriptions alone are enough. The semantic model should matter more with a weaker model or a larger schema; this run does not show it.
 * **The number check flagged 14 of the 60 answers** for a figure it could not trace to a tool result. I have not yet sorted these into real slips and derived figures such as differences and rounded shares.
 * **Cost:** the whole run used 1.41 million input and 70 thousand output tokens, about $3.50 at $2 and $10 per million tokens, or 5 to 6 cents per question.
@@ -151,18 +152,32 @@ Set `LLM_PROVIDER` in `.env`:
 
 | Table | Rows | What it holds |
 |---|---|---|
-| `zone_year` | 296 | Price, solar capture rate, negative hours, daily spread and realistic battery revenue per zone and year |
-| `zone_month` | 3,515 | The same metrics per month, plus the wind capture rate |
-| `battery_arbitrage` | 296 | Perfect-foresight upper bound of 2-hour battery arbitrage, one cycle a day |
-| `solar_cannibalisation` | 258 | Solar share against capture rate, with a fitted slope per zone |
-| `ppa_vs_merchant` | 11 | Solar PPA prices (Q4 2025) against what solar earned in the market in 2025 |
+| `zone_year` | 120 | Price, solar capture rate, negative hours, daily spread and realistic battery revenue per zone and year |
+| `zone_month` | 1,425 | The same metrics per month, plus the wind capture rate |
+| `battery_arbitrage` | 120 | Perfect-foresight upper bound of 2-hour battery arbitrage, one cycle a day |
+| `solar_cannibalisation` | 105 | Solar share against capture rate, with a line fitted per zone and its R² |
+| `ppa_vs_merchant` | 6 | Solar PPA prices (LevelTen offers or KYOS estimates) against what solar earned in the market in 2025 |
+| `country_electricity` | 217 | Demand, generation mix, net imports and carbon intensity for 31 countries, 2019 to 2025 |
 
-Column descriptions are in [`data/demo/dictionary.json`](data/demo/dictionary.json) and are given to the model. The tables come from my [Solar + Storage Investment Lab](https://github.com/tjebbel/solar-storage-investment-lab), which derives them from day-ahead prices and generation data (Energy-Charts, ENTSO-E, Ember); its README explains the methods and sources. Rebuild them with `python scripts/build_demo_data.py`.
+Column descriptions are in [`data/demo/dictionary.json`](data/demo/dictionary.json) and are given to the model. The tables come from my [Solar + Storage Investment Lab](https://github.com/tjebbel/solar-storage-investment-lab), which derives them from day-ahead prices and generation data; its README explains the methods. `country_electricity` comes from Our World in Data. Rebuild everything with `python scripts/build_demo_data.py`.
+
+**Data licences.** The repository keeps to openly licensed prices:
+
+* **Prices, and everything derived from them:** Bundesnetzagentur | SMARD.de via [Energy-Charts](https://api.energy-charts.info/), CC BY 4.0, aggregated by me. Energy-Charts applies that licence to AT, BE, CH, CZ, DE-LU, DK1, DK2, FR, HU, IT-North, NL, NO2, PL, SE4 and SI, and limits other zones, derived data included, to private and internal use. An earlier version shipped 37 zones; the other 22 are gone.
+* **Electricity mix:** [Our World in Data](https://github.com/owid/energy-data), CC BY 4.0, mainly based on Ember.
+* **PPA prices:** single figures quoted from LevelTen and KYOS with the source per row. Their reuse terms are not confirmed, so check them before you reuse this table.
+* `market_segment` was assigned by clustering all 37 zones in the source project; the labels were not recomputed for 15.
+
+### How the data compares with the literature
+
+Solar losing value as its share grows is an established effect. A comparison of 37 markets found that solar's captured revenue falls by 1.94% per percentage point of solar share, against 0.23% for wind ([Halttunen et al. 2020](https://doi.org/10.2139/ssrn.3741232), working paper). For 30 European bidding zones, a one-point rise in solar share at home and in neighbouring markets together lowers the value factor by almost 4 points, and interconnection does not protect solar ([Stiewe et al. 2025](https://doi.org/10.1016/j.eneco.2025.108251)).
+
+The Dutch line in this data falls 1.6 points per point of solar share. That is the same direction and order of magnitude, but not the same measure: it uses seven yearly points, has an R² of 0.54, and ignores neighbours, gas prices and the 2022 crisis. For NO2, with almost no solar, the slope means nothing (R² 0.02). I read these papers as abstracts; the 2025 paper also has an [erratum](https://doi.org/10.1016/j.eneco.2026.109167) I have not checked.
 
 ## Tests
 
 ```bash
-pytest          # 70 tests, no API key needed
+pytest          # 73 tests, no API key needed
 ruff check .
 ```
 
@@ -171,7 +186,7 @@ A scripted stand-in for the LLM drives the agent loop, including SQL errors, the
 ## Trade-offs and what I would change
 
 * **DuckDB for everything.** Every CSV and database table becomes a DuckDB table, so the agent learns one SQL dialect and I can block file access in one place. The cost: questions run on a copy, not on the live source database.
-* **A hand-written semantic model.** Twenty verified queries are small enough to check by hand and are the reason the evaluation exists. They do not scale to hundreds of tables; drafting the model automatically and reviewing it by hand is the next step.
+* **A hand-written semantic model.** Two dozen verified queries are small enough to check by hand and are the reason the evaluation exists. They do not scale to hundreds of tables; drafting the model automatically and reviewing it by hand is the next step.
 * **An audit hook instead of a container by default.** The process sandbox starts in milliseconds and needs no Docker, which suits one user on a laptop. It is a tripwire, not a boundary, so anything multi-user should run the Docker executor.
 * **Execution-based scoring.** Comparing the answer with the verified SQL result is cheap and objective, but it rewards stating the right numbers, not explaining them well. With more time I would add a small human-rated set.
 * **What I would change first:** run the evaluation in CI on a small local model, so a prompt change that lowers accuracy fails the build.
@@ -180,7 +195,7 @@ A scripted stand-in for the LLM drives the agent loop, including SQL errors, the
 
 * The number check catches numbers that appear in no tool result. It cannot catch a correct number used for the wrong conclusion; the step log is there so a person can check.
 * The evaluation answers "did it state the verified values?", not "was the explanation good". Read `eval/results.json` for the answers themselves.
-* 20 verified questions are enough to compare configurations, not to estimate accuracy within a few percent. Add your own to the YAML file.
+* 24 verified questions are enough to compare configurations, not to estimate accuracy within a few percent. Add your own to the YAML file.
 * Conversation state lives in the Streamlit session: one user, one browser tab.
 
 ## Ideas to extend
@@ -191,6 +206,7 @@ A scripted stand-in for the LLM drives the agent loop, including SQL errors, the
 
 ## Sources
 
+* Enterprise data is where text-to-SQL breaks: the best agent solved 21% of [Spider 2.0](https://arxiv.org/abs/2411.07763)'s 632 enterprise tasks, against 91% on Spider 1.0 for the same framework (ICLR 2025). On an insurance schema, GPT-4 went from 16% to 54% correct when it queried a knowledge graph instead of raw SQL tables ([Sequeda et al. 2024](https://doi.org/10.1145/3661304.3661901), abstract). Six clean tables are far easier than either, so the scores above say nothing about enterprise schemas.
 * Text-to-SQL accuracy drops from academic benchmarks to enterprise data: [APEX-SQL (2026)](https://arxiv.org/abs/2602.16720), [Reimagining Text-to-SQL: a survey (2026)](https://arxiv.org/pdf/2611.00171)
 * Semantic layers and verified queries: [dbt Labs, Semantic Layer vs. Text-to-SQL: 2026 Benchmark](https://docs.getdbt.com/blog/semantic-layer-vs-text-to-sql-2026), [Snowflake Cortex Analyst verified queries](https://docs.snowflake.com/en/user-guide/views-semantic/verified-query-repository) and [evaluations](https://docs.snowflake.com/user-guide/snowflake-cortex/cortex-analyst-evaluations)
 * Code execution risks: [CERT/CC VU#148244 (PandasAI)](https://kb.cert.org/vuls/id/148244), [NVIDIA: How code execution drives key risks in agentic AI systems](https://developer.nvidia.com/blog/how-code-execution-drives-key-risks-in-agentic-ai-systems)

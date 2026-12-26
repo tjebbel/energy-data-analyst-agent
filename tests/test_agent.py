@@ -33,7 +33,7 @@ def test_sql_error_goes_back_to_the_model(store):
         [
             call("query_database", sql="SELECT nope FROM zone_year", purpose="typo"),
             call("query_database", sql="SELECT count(*) AS n FROM zone_year", purpose="fixed"),
-            answer("There are 296 zone-years."),
+            answer("There are 120 zone-years."),
         ]
     )
     result = AnalystAgent(llm, AnalysisSession(store)).ask("How many rows?")

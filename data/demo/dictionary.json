@@ -1,11 +1,11 @@
 {
   "zone_year": {
-    "description": "One row per European bidding zone and year (2019-2026; 2026 is a partial year). Electricity-market metrics that drive solar and battery investment returns.",
+    "description": "One row per bidding zone and year (2019-2026; 2026 is a partial year), for the 15 European zones whose day-ahead prices are openly licensed. Electricity-market metrics that drive solar and battery investment returns.",
     "columns": {
-      "zone": "Bidding-zone code, e.g. NL, DE_LU, ES",
+      "zone": "Bidding-zone code, e.g. NL, DE-LU, IT-North",
       "zone_name": "Readable zone name, e.g. Netherlands",
-      "region": "Group of zones, e.g. North-West Europe, Iberia",
-      "country_code": "ISO 3166-1 alpha-3 country code",
+      "region": "Group of zones, e.g. North-West Europe, Scandinavia",
+      "country_code": "ISO 3166-1 alpha-3 country code; joins to country_electricity",
       "year": "Calendar year",
       "full_year": "1 if the year is complete, 0 if partial (2026 runs to mid-November)",
       "avg_price_eur_mwh": "Average day-ahead power price, EUR/MWh",
@@ -13,7 +13,7 @@
       "negative_price_hours": "Number of hours with a negative day-ahead price",
       "daily_spread_eur_mwh": "Average daily gap between the highest and lowest hourly price, EUR/MWh",
       "battery_revenue_eur_per_mw": "Realistic modelled day-ahead arbitrage revenue of a 2-hour battery (one cycle a day, 88% round trip; each day planned on yesterday's prices, loss-making days skipped), EUR per MW per year",
-      "market_segment": "Market type: Flat prices, Middle ground, Solar holds value, Solar-saturated, Battery market",
+      "market_segment": "Market type: Flat prices, Middle ground, Solar holds value, Solar-saturated, Battery market. Assigned in the source project by clustering 37 zones.",
       "segment_stable_share": "Share of model runs that put the zone in the same segment (0-1)",
       "segment_certainty": "robust or uncertain segment assignment"
     }
@@ -49,7 +49,7 @@
     }
   },
   "solar_cannibalisation": {
-    "description": "Solar share of generation against the solar capture rate per zone and year, with a fitted line per zone: the more solar, the lower its value.",
+    "description": "Solar share of generation against the solar capture rate per zone and year (2019-2025), with a least-squares line fitted separately for each zone.",
     "columns": {
       "zone": "Bidding-zone code",
       "zone_name": "Readable zone name",
@@ -60,21 +60,40 @@
       "avg_price_eur_mwh": "Average day-ahead price, EUR/MWh",
       "negative_price_hours": "Hours with a negative price",
       "fitted_capture_rate": "Capture rate on the zone's fitted line at this solar share",
-      "slope_per_pct_point": "Change in capture rate per extra percentage point of solar share (fitted per zone)"
+      "slope_per_pct_point": "Change in capture rate per extra percentage point of solar share, fitted on that zone's seven years",
+      "r_squared": "Share of the variation the zone's line explains (0-1); low means the slope is unreliable"
     }
   },
   "ppa_vs_merchant": {
-    "description": "Solar PPA prices (LevelTen P25 offers, Q4 2025) against what solar earned on the 2025 day-ahead market, per country.",
+    "description": "Solar PPA prices (LevelTen P25 offers, Q4 2025, or KYOS estimates; see source) against what solar earned on the 2025 day-ahead market, for six countries.",
     "columns": {
       "country": "Country name",
       "year": "Market year compared",
-      "ppa_p25_q4_2025_eur_mwh": "25th-percentile solar PPA offer price, Q4 2025, EUR/MWh",
+      "ppa_p25_q4_2025_eur_mwh": "Solar PPA price, EUR/MWh: LevelTen 25th-percentile offer for Q4 2025, or a KYOS P25-equivalent estimate; the source column says which",
       "solar_capture_price_eur_mwh": "Average price earned by solar on the day-ahead market, EUR/MWh",
       "avg_price_eur_mwh": "Average day-ahead price, EUR/MWh",
       "solar_capture_rate": "Solar capture rate",
       "ppa_minus_capture_price_eur_mwh": "PPA price minus solar capture price, EUR/MWh (positive = PPA paid more)",
       "reading": "Plain-language reading of the comparison",
       "source": "Source of the PPA price"
+    }
+  },
+  "country_electricity": {
+    "description": "One row per European country and calendar year (2019-2025): electricity demand, generation mix, trade and carbon intensity for 31 countries. Country level, not bidding-zone level; join on country_code and year.",
+    "columns": {
+      "country": "Country name",
+      "country_code": "ISO 3166-1 alpha-3 country code",
+      "year": "Calendar year",
+      "demand_twh": "Electricity demand, TWh",
+      "generation_twh": "Electricity generation, TWh",
+      "net_imports_twh": "Imports minus exports, TWh (negative = net exporter)",
+      "solar_share_pct": "Solar share of generation, percent",
+      "wind_share_pct": "Wind share of generation, percent",
+      "hydro_share_pct": "Hydropower share of generation, percent",
+      "nuclear_share_pct": "Nuclear share of generation, percent",
+      "gas_share_pct": "Gas share of generation, percent",
+      "coal_share_pct": "Coal share of generation, percent",
+      "carbon_intensity_g_per_kwh": "Greenhouse gases per unit of electricity generated, gCO2e/kWh"
     }
   }
 }

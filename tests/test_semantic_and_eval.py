@@ -109,7 +109,7 @@ class OracleLLM:
     def chat(self, system, messages, tools=None, max_tokens=4096):
         question = next(m.content for m in reversed(messages) if m.role == "user")
         last = messages[-1]
-        if last.role == "tool":  # restate the tool's table as prose: "rank 14 ; zones 37 ; ..."
+        if last.role == "tool":  # restate the tool's table as prose: "rank 14 ; zones 15 ; ..."
             return LLMResponse("From the data: " + last.content.replace(",", " ; "), [], 100, 20)
         if question.startswith("Check before you finish"):
             return LLMResponse(messages[-2].content, [], 10, 10)

@@ -1,5 +1,7 @@
 # Evaluation: AnthropicLLM · claude-sonnet-5-5
 
+**Previous data version** (37 bidding zones, five tables). The data now holds 15 openly licensed zones and six tables, and has not been evaluated yet. `results.json` keeps the 31 of 60 answers that do not rank or quote the removed zones.
+
 20 verified questions, run 2026-12-25. An answer is correct when it states every expected value from the verified SQL.
 
 | Configuration | Accuracy | Median steps | Tool errors | Median seconds | Tokens per question | Cost per question |
