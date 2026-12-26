@@ -60,7 +60,7 @@ analyst eval                                  # all 24 questions, 3 configuratio
 analyst eval --configs semantic+examples --limit 5
 ```
 
-Each verified query has a question and SQL I checked. The harness runs the SQL, asks the agent the question, and counts the answer as correct when it states every expected value (at the precision the answer shows; ratios may appear as percentages) and names the expected zones or countries. The agent may take any route to get there. Three configurations show what each layer adds:
+Each verified query has a question and reviewed SQL. The harness runs the SQL, asks the agent the question, and counts the answer as correct when it states every expected value (at the precision the answer shows; ratios may appear as percentages) and names the expected zones or countries. The agent may take any route to get there. Three configurations show what each layer adds:
 
 | Configuration | The agent sees |
 |---|---|
@@ -84,10 +84,10 @@ The harness itself is tested without an API key: a scripted model that runs the 
 
 How to read this:
 
-* **The two misses are the checker's, not the agent's.** Both are the same question (zones with more than 500 negative-price hours). The agent answered "Seven bidding zones" and listed the right seven; the checker looked for the digit 7. Counted by hand, all 60 answers state the value the verified query returned. The checker now accepts counts up to twenty written as words; the table shows the run as it was scored.
-* **One verified value was wrong, and the agent noticed.** The table stored one slope for all of Europe (-0.0113) in a column I had labelled as fitted per zone, so the "verified" answer on Dutch cannibalisation was not about the Netherlands. The agent repeated the stored value, but also refitted the line itself and reported -0.0161 next to it. The column is now fitted per zone, a test refits it, and the correct Dutch value is indeed -0.0161. Verified queries are only as good as the check behind them: I had checked the SQL, not the column.
+* **The two misses are the checker's, not the agent's.** Both are the same question (zones with more than 500 negative-price hours). The agent answered "Seven bidding zones" and listed the right seven; the checker looked for the digit 7. On a separate read of the answers, all 60 answers state the value the verified query returned. The checker now accepts counts up to twenty written as words; the table shows the run as it was scored.
+* **One verified value was wrong, and the agent noticed.** The table stored one slope for all of Europe (-0.0113) in a column labelled as fitted per zone, so the "verified" answer on Dutch cannibalisation was not about the Netherlands. The agent repeated the stored value, but also refitted the line itself and reported -0.0161 next to it. The column is now fitted per zone, a test refits it, and the correct Dutch value is indeed -0.0161. Verified queries are only as good as the check behind them: the SQL had been checked, the column had not.
 * **The three configurations cannot be told apart on this set.** With a frontier model and 20 questions on five tables, schema descriptions alone are enough. The semantic model should matter more with a weaker model or a larger schema; this run does not show it.
-* **The number check flagged 14 of the 60 answers** for a figure it could not trace to a tool result. I have not yet sorted these into real slips and derived figures such as differences and rounded shares.
+* **The number check flagged 14 of the 60 answers** for a figure it could not trace to a tool result. These have not yet been sorted into real slips and derived figures such as differences and rounded shares.
 * **Cost:** the whole run used 1.41 million input and 70 thousand output tokens, about $3.50 at $2 and $10 per million tokens, or 5 to 6 cents per question.
 
 ## Security
@@ -172,7 +172,7 @@ Column descriptions are in [`data/demo/dictionary.json`](data/demo/dictionary.js
 
 Solar losing value as its share grows is an established effect. A comparison of 37 markets found that solar's captured revenue falls by 1.94% per percentage point of solar share, against 0.23% for wind ([Halttunen et al. 2020](https://doi.org/10.2139/ssrn.3741232), working paper). For 30 European bidding zones, a one-point rise in solar share at home and in neighbouring markets together lowers the value factor by almost 4 points, and interconnection does not protect solar ([Stiewe et al. 2025](https://doi.org/10.1016/j.eneco.2025.108251)).
 
-The Dutch line in this data falls 1.6 points per point of solar share. That is the same direction and order of magnitude, but not the same measure: it uses seven yearly points, has an R² of 0.54, and ignores neighbours, gas prices and the 2022 crisis. For NO2, with almost no solar, the slope means nothing (R² 0.02). I read these papers as abstracts; the 2025 paper also has an [erratum](https://doi.org/10.1016/j.eneco.2026.109167) I have not checked.
+The Dutch line in this data falls 1.6 points per point of solar share. That is the same direction and order of magnitude, but not the same measure: it uses seven yearly points, has an R² of 0.54, and ignores neighbours, gas prices and the 2022 crisis. For NO2, with almost no solar, the slope means nothing (R² 0.02). These summaries are based on the abstracts; the 2025 paper also has an [erratum](https://doi.org/10.1016/j.eneco.2026.109167) that has not been checked.
 
 ## Tests
 
@@ -186,7 +186,7 @@ A scripted stand-in for the LLM drives the agent loop, including SQL errors, the
 ## Trade-offs and what I would change
 
 * **DuckDB for everything.** Every CSV and database table becomes a DuckDB table, so the agent learns one SQL dialect and I can block file access in one place. The cost: questions run on a copy, not on the live source database.
-* **A hand-written semantic model.** Two dozen verified queries are small enough to check by hand and are the reason the evaluation exists. They do not scale to hundreds of tables; drafting the model automatically and reviewing it by hand is the next step.
+* **A curated semantic model.** Two dozen verified queries are small enough to check one by one and are the reason the evaluation exists. They do not scale to hundreds of tables; drafting the model automatically and having a person review it is the next step.
 * **An audit hook instead of a container by default.** The process sandbox starts in milliseconds and needs no Docker, which suits one user on a laptop. It is a tripwire, not a boundary, so anything multi-user should run the Docker executor.
 * **Execution-based scoring.** Comparing the answer with the verified SQL result is cheap and objective, but it rewards stating the right numbers, not explaining them well. With more time I would add a small human-rated set.
 * **What I would change first:** run the evaluation in CI on a small local model, so a prompt change that lowers accuracy fails the build.
