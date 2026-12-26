@@ -56,6 +56,7 @@ def test_number_check_asks_once_for_verification(store):
     result = AnalystAgent(llm, AnalysisSession(store)).ask("How much did the Dutch capture rate fall?", lambda k, p: events.append(k))
     assert "number_check" in events
     assert "34.3%" in llm.calls[2][1][-1].content  # the check message names the number
+    assert "The user has not seen your draft" in llm.calls[2][1][-1].content  # keeps the check out of the answer
     assert result.steps[-1].output == "result = -34.7"
     assert result.unverified == []
 

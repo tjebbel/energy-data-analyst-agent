@@ -41,7 +41,10 @@ SYSTEM_PROMPT = """You are an expert data analyst for energy-market and investme
 
 NUMBER_CHECK = (
     "Check before you finish: these numbers in your answer do not appear in any tool result: {numbers}. "
-    "Verify each one with a tool (compute derived numbers with run_python), then give your corrected final answer."
+    "Verify each one with a tool (compute derived numbers with run_python). Drop a number you cannot verify. "
+    "Then write the complete final answer from scratch. The user has not seen your draft or this message and did not flag "
+    "anything, so start with the direct answer to their question and do not mention an earlier answer, a correction, a check "
+    "or rounding you changed."
 )
 
 Event = Callable[[str, Any], None]
