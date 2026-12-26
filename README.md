@@ -4,7 +4,7 @@
 
 ![tests](https://github.com/tjebbel/energy-data-analyst-agent/actions/workflows/ci.yml/badge.svg)
 
-**[See recorded answers to nine questions from an earlier evaluation](https://huggingface.co/spaces/Tjebbe/energy-data-analyst-agent)** (recordings; the page does not call a model).
+**[See recorded answers to all 24 evaluation questions](https://huggingface.co/spaces/Tjebbe/energy-data-analyst-agent)** (recordings; the page does not call a model).
 
 It ships with six tables: power prices, the value of solar and battery revenue for the 15 European bidding zones with openly licensed prices (2019 to November 2026), and the electricity mix of 31 countries. A semantic model defines their metrics, and 24 verified questions evaluate the agent. It works just as well on your own CSV files or a database.
 
@@ -85,7 +85,7 @@ Run on 26 December 2026 with `claude-sonnet-5-5`, all 24 questions in each confi
 How to read this:
 
 * **A perfect score mostly says the set is too easy.** Six clean tables and 24 questions with one clear answer do not challenge a frontier model. The three configurations cannot be told apart: schema descriptions alone are enough here, and the semantic model adds about a third more tokens without a measurable gain. It should matter more with a weaker model, a larger schema or ambiguous questions; this run does not show it.
-* **Correct is not the same as well written.** In roughly half of the 72 answers, the agent talks about its own checking: "my earlier answer", "the figure you flagged", "corrected answer". The user never saw that earlier answer. It comes from the number check, which sends unverified figures back to the model. The check now asks for a clean final answer that leaves its own work out; the answers above were recorded before that change.
+* **Correct is not the same as well written.** In roughly half of the 72 answers, the agent talked about its own checking: "my earlier answer", "the figure you flagged", "corrected answer". The user never saw that earlier answer. It came from the number check, which sends unverified figures back to the model. The check now asks for a clean final answer that leaves its own work out. A rerun of the `semantic` configuration the same day again scored 24 of 24, and the number of such answers fell from 14 to 1 ([`eval/clean_answers/`](eval/clean_answers/results.json)). The table above was recorded before the change.
 * **The number check still flagged 10 of the 72 answers** after that second round. Some are harmless, such as the "22" in "2021-22" or the "37" in a table description. They have not all been sorted into slips and false alarms.
 * **An earlier run found an error in the data.** On 25 December the same model scored 95%, 100% and 95% on 20 questions and an older dataset of 37 zones. Both misses were the checker's: it looked for the digit 7 where the agent wrote "Seven", and it now accepts number words. More important, one verified value was wrong. The table stored one slope for all of Europe (-0.0113) in a column labelled as fitted per zone. The agent repeated it, but also refitted the line and reported -0.0161 for the Netherlands. The column is now fitted per zone, a test refits it, and -0.0161 is the correct value. Verified queries are only as good as the check behind them: the SQL had been checked, the column had not.
 * **Cost:** the run used 1.96 million input and 80 thousand output tokens, about $4.70 at $2 and $10 per million tokens, or 6 to 7 cents per question.
