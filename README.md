@@ -18,7 +18,7 @@ It ships with six tables: power prices, the value of solar and battery revenue f
 |---|---|---|
 | Text-to-SQL looks great on benchmarks and gets worse on real business data, and it fails quietly: a wrong column still returns a confident number | A **semantic model** gives the agent agreed metric definitions, units, synonyms and rules, plus **verified queries** as worked examples | [`data/demo/semantic_model.yaml`](data/demo/semantic_model.yaml), [`analyst/semantic.py`](analyst/semantic.py) |
 | Nobody knows how often the answers are right | `analyst eval` checks the agent against the 24 verified queries by running their SQL, in three configurations, with steps, tokens and cost | [`analyst/evaluate.py`](analyst/evaluate.py) |
-| Model-written Python is untrusted code: a prompt injection can turn it into an attack | The code runs in a separate process with no secrets, resource limits and an audit hook that blocks processes, network, native libraries and any file outside its folder, or in a locked-down container | [`analyst/sandbox.py`](analyst/sandbox.py), [`tests/test_sandbox_security.py`](tests/test_sandbox_security.py) |
+| Model-written Python is untrusted code: a prompt injection can turn it into an attack | The code runs in a separate process with no secrets, resource limits and an audit hook that blocks processes, network, native libraries and any file outside its folder; on macOS the kernel enforces the file and network limits as well (`sandbox-exec`). Or it runs in a locked-down container | [`analyst/sandbox.py`](analyst/sandbox.py), [`tests/test_sandbox_security.py`](tests/test_sandbox_security.py) |
 | LLMs make arithmetic slips | Every number in the answer must appear in a tool result; if not, the agent has to verify it with a tool | [`analyst/numbers.py`](analyst/numbers.py) |
 
 ## How it works
@@ -190,7 +190,7 @@ A scripted stand-in for the LLM drives the agent loop, including SQL errors, the
 
 * **DuckDB for everything.** Every CSV and database table becomes a DuckDB table, so the agent learns one SQL dialect and file access is blocked in one place. The cost: questions run on a copy, not on the live source database.
 * **A curated semantic model.** Two dozen verified queries are small enough to check one by one and are the reason the evaluation exists. They do not scale to hundreds of tables; drafting the model automatically and having a person review it is the next step.
-* **An audit hook instead of a container by default.** The process sandbox starts in milliseconds and needs no Docker, which suits one user on a laptop. It is a tripwire, not a boundary, so anything multi-user should run the Docker executor.
+* **An audit hook instead of a container by default.** The process sandbox starts in milliseconds and needs no Docker, which suits one user on a laptop. The hook is a tripwire, not a boundary: native code such as `pyarrow.OSFile` reads files without passing it. On macOS the child also runs under `sandbox-exec`, where the kernel stops that; on Linux and Windows it does not, so anything multi-user should run the Docker executor.
 * **Execution-based scoring.** Comparing the answer with the verified SQL result is cheap and objective, but it rewards stating the right numbers, not explaining them well. A small human-rated set would fill that gap.
 * **First in line:** run the evaluation in CI on a small local model, so a prompt change that lowers accuracy fails the build.
 
