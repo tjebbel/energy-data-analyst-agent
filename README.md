@@ -41,6 +41,7 @@ flowchart TD
 |---|---|---|
 | Agent orchestrator | [`analyst/agent.py`](analyst/agent.py) | Tool-calling loop: the LLM picks a tool, sees the result, decides the next step (max 10) |
 | Semantic model | [`analyst/semantic.py`](analyst/semantic.py) | Metric definitions and rules in the prompt; the three verified queries most similar to the question as examples |
+| Report and draft | [`analyst/report.py`](analyst/report.py), [`analyst/draft.py`](analyst/draft.py) | An analysis as one HTML file with its calculations; a first draft of a semantic model from the data |
 | Query database | [`analyst/data.py`](analyst/data.py) | Every source becomes a DuckDB table. Only single `SELECT` statements on loaded tables, checked on the parsed query; the connection itself has no file or URL access; 30 s timeout, row limit |
 | Run code | [`analyst/sandbox.py`](analyst/sandbox.py) | Python away from the app, with layered limits (see Security) |
 | Generate chart | [`analyst/charts.py`](analyst/charts.py) | Plotly charts with a title, a subtitle (unit and source) and one highlighted category in orange |
@@ -128,7 +129,15 @@ analyst ask "Average order value per month" --csv orders.csv --no-demo
 analyst ask "Which customers bought most last year?" --db shop.sqlite --semantic my_model.yaml
 ```
 
-Charts from the command line are saved as HTML in `charts/`. For your own data, a semantic model is optional: copy the structure of `data/demo/semantic_model.yaml` and pass it with `--semantic`.
+Charts from the command line are saved as HTML in `charts/`. `--report answer.html`, or **Save as report** in the app, writes one file with the answer, the charts and every query and calculation behind them. It opens in any browser without a connection, so a colleague can check the numbers without the app.
+
+For your own data, a semantic model is optional but helps. Let the tool write the first draft:
+
+```bash
+analyst draft-model --csv sales.csv --csv customers.csv --out my_model.yaml
+```
+
+It reads the data, not a model: which columns add up and which are averages, date ranges and an unfinished last year, empty and negative values, columns that link tables. Everything it cannot know is marked `CHECK`, and its example queries stay unused until you have compared their result with what you know.
 
 ### Choose a model
 
@@ -182,7 +191,7 @@ The Dutch line in this data falls 1.6 points per point of solar share. That is t
 ## Tests
 
 ```bash
-pytest          # 109 tests, no API key needed
+pytest          # 116 tests, no API key needed
 ruff check .
 ```
 
@@ -191,7 +200,7 @@ A scripted stand-in for the LLM drives the agent loop, including SQL errors, the
 ## Trade-offs and what to change next
 
 * **DuckDB for everything.** Every CSV and database table becomes a DuckDB table, so the agent learns one SQL dialect and file access is blocked in one place. The cost: questions run on a copy, not on the live source database.
-* **A curated semantic model.** Two dozen verified queries are small enough to check one by one and are the reason the evaluation exists. They do not scale to hundreds of tables; drafting the model automatically and having a person review it is the next step.
+* **A curated semantic model.** Two dozen verified queries are small enough to check one by one and are the reason the evaluation exists. They do not scale to hundreds of tables. `analyst draft-model` writes the part that follows from the data; the meaning still takes a person.
 * **An audit hook instead of a container by default.** The process sandbox starts in milliseconds and needs no Docker, which suits one user on a laptop. It is a tripwire, not a boundary, so anything multi-user should run the Docker executor.
 * **Execution-based scoring.** Comparing the answer with the verified SQL result is cheap and objective, but it rewards stating the right numbers, not explaining them well. A small human-rated set would fill that gap.
 * **First in line:** run the evaluation in CI on a small local model, so a prompt change that lowers accuracy fails the build.
@@ -205,8 +214,7 @@ A scripted stand-in for the LLM drives the agent loop, including SQL errors, the
 
 ## Ideas to extend
 
-* Draft a semantic model for a new database automatically (columns, likely metrics, questions to verify), for a person to review.
-* Save and share an analysis as a notebook or a PDF report.
+* Save an analysis as a notebook that can be run again.
 * Run the evaluation in CI with a small local model, so a prompt change that lowers accuracy fails the build.
 
 ## Sources
