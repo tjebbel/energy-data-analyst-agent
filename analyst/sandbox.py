@@ -201,10 +201,8 @@ def _child_env(workdir: Path) -> dict[str, str]:
 
 log = logging.getLogger("analyst")
 SANDBOX_EXEC = "/usr/bin/sandbox-exec"
-# System folders the interpreter and its libraries load from. Nothing a user keeps lives here.
-_MAC_SYSTEM = ("/usr/lib", "/usr/share", "/System", "/Library/Frameworks", "/Library/Developer/CommandLineTools", "/Library/Apple",
-               "/opt/homebrew", "/usr/local", "/dev", "/private/var/db/timezone", "/private/var/db/dyld", "/private/preboot/Cryptexes",
-               "/private/etc/localtime")
+# Where people keep their files, other programs their temporary files, and external disks are mounted.
+_MAC_USER_DATA = ("/Users", "/Volumes", "/private/var/folders", "/private/tmp", "/private/var/tmp")
 
 
 def _python_roots() -> list[str]:
@@ -215,24 +213,26 @@ def _python_roots() -> list[str]:
 
 
 def seatbelt_profile(workdir: Path) -> str:
-    """A macOS sandbox profile for the child: no network, and files only where the analysis needs them.
+    """A macOS sandbox profile for the child: no network, and none of the user's files.
 
     The kernel enforces it, so it also holds for native code (pyarrow, DuckDB) that the audit hook
-    cannot see. Later rules win. Reading file contents and listing folders is denied everywhere and
-    then allowed in the folder, the Python installation and system folders; names and sizes (metadata)
-    stay readable, which path lookups need.
+    cannot see. Later rules win. Reading file contents and listing folders is denied in home folders,
+    external disks and temporary folders, and then allowed again in the sandbox folder and the Python
+    installation. System folders stay readable: the interpreter does not start without them (a profile
+    that allowed only a list of system folders made Python abort at launch, on macOS 26).
     """
     quote = json.dumps  # a double-quoted string with backslash escapes, as the profile language reads it
     work = os.path.realpath(workdir)
-    readable = " ".join(f"(subpath {quote(path)})" for path in [work, *_python_roots(), *_MAC_SYSTEM])
+    denied = " ".join(f"(subpath {quote(path)})" for path in _MAC_USER_DATA)
+    allowed = " ".join(f"(subpath {quote(path)})" for path in [work, *_python_roots()])
     return "\n".join([
         "(version 1)",
         "(allow default)",
         "(deny network*)",
         "(deny file-write*)",
         f'(allow file-write* (subpath {quote(work)}) (literal "/dev/null"))',
-        "(deny file-read-data)",
-        f"(allow file-read-data {readable})",
+        f"(deny file-read-data {denied})",
+        f"(allow file-read-data {allowed})",
         r'(deny file-read-data (regex #"/\.env[^/]*$"))',  # a .env next to the virtual environment
     ])
 

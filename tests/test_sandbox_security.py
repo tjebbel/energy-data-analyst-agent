@@ -171,7 +171,7 @@ def test_a_forged_status_file_cannot_pass_the_output_limits():
 def test_macos_profile_denies_first_and_then_allows_the_folder(tmp_path):
     profile = seatbelt_profile(tmp_path)
     assert "(deny network*)" in profile and f'(subpath "{os.path.realpath(tmp_path)}")' in profile
-    assert profile.index("(deny file-read-data)") < profile.index("(allow file-read-data") < profile.rindex("(deny file-read-data")
+    assert profile.index('(deny file-read-data (subpath "/Users")') < profile.index("(allow file-read-data") < profile.rindex("(deny file-read-data")
     if sys.platform != "darwin":
         assert not os_sandbox()  # other systems keep the audit hook only
 
