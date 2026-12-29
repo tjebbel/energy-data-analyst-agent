@@ -1,0 +1,36 @@
+name: sandbox on macOS
+
+# The sandbox relies on the operating system, so its tests also run on macOS. GitHub has few macOS
+# runners and jobs can wait for hours, so this is a workflow of its own: when the code or tests change,
+# every Monday, and by hand.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "23 5 * * 1"
+  push:
+    branches: [main]
+    paths:
+      - analyst/**
+      - tests/**
+      - pyproject.toml
+      - .github/workflows/macos.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -e ".[dev]"
+      - run: pytest -q
