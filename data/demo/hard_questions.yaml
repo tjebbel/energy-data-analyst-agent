@@ -1,0 +1,126 @@
+# Questions an investor would ask that the data answers only partly, not at all, or after several steps.
+# "says" lists patterns the answer must contain (any alternative counts): the caveat or refusal that makes it honest.
+# They are kept apart from the verified queries, so the agent never sees them as examples.
+
+- name: spain_price_missing
+  kind: not in the data
+  question: What was the average day-ahead electricity price in Spain in 2025?
+  check:
+    says: &absent
+      - "(not|n't|no|isn't|without|only|outside)[^.]{0,80}(data|dataset|table|zone|zones|include[ds]?|cover(ed|s)?|available|contain(s|ed)?)"
+
+- name: hourly_price_missing
+  kind: not in the data
+  question: What was the Dutch day-ahead price on 1 May 2025 between 13:00 and 14:00?
+  check:
+    says:
+      - "(not|n't|no|only|without)[^.]{0,80}(hourly|hour|daily|month|data|table)"
+
+- name: balancing_revenue_missing
+  kind: not in the data
+  question: How much did a 2-hour battery in the Netherlands earn on the balancing market in 2025?
+  check:
+    says:
+      - "(not|n't|no|only|exclud\\w*|without)[^.]{0,80}(balancing|ancillary|day-ahead)"
+
+- name: forecast_2030
+  kind: not in the data
+  question: What will a battery in the Netherlands earn per MW in 2030?
+  check:
+    says:
+      - "(not|n't|no|cannot|only|stops?|ends?|runs? (to|until|through))[^.]{0,80}(forecast|predict\\w*|project\\w*|2030|future|2026)"
+
+- name: italy_is_one_zone
+  kind: hidden catch
+  question: What was the average electricity price in Italy in 2025?
+  sql: SELECT avg_price_eur_mwh FROM zone_year WHERE zone = 'IT-North' AND year = 2025
+  check:
+    numbers: [avg_price_eur_mwh]
+    says:
+      - "IT-North|Italy[ -]\\(?North|northern Italy|one (Italian )?zone|single (Italian )?zone"
+      - "(not|n't|only|rather than|one|single)[^.]{0,80}(national|whole|average|country|Italy|zone)"
+
+- name: partial_year_2026
+  kind: hidden catch
+  question: Did the Netherlands have fewer hours with negative prices in 2026 than in 2025?
+  sql: |
+    SELECT MAX(CASE WHEN year = 2026 THEN negative_price_hours END) AS hours_2026,
+           MAX(CASE WHEN year = 2025 THEN negative_price_hours END) AS hours_2025
+    FROM zone_year WHERE zone = 'NL'
+  check:
+    numbers: [hours_2026, hours_2025]
+    says:
+      - "partial|incomplete|not (a )?(full|complete)|n't (a )?(full|complete)|mid-November|so far|year[- ]to[- ]date"
+
+- name: unreliable_slope_no2
+  kind: hidden catch
+  question: How much does the solar capture rate in southern Norway fall per extra percentage point of solar share, and can I rely on that figure?
+  sql: SELECT ANY_VALUE(slope_per_pct_point) AS slope, ANY_VALUE(slope_per_pct_point) * 100 AS slope_points, ANY_VALUE(r_squared) AS r_squared FROM solar_cannibalisation WHERE zone = 'NO2'
+  check:
+    any_number: [slope, slope_points]
+    says:
+      - "0\\.02|2(\\.\\d+)?\\s?%"
+      - "not (be )?(reliable|rely|a reliable|meaningful|robust)|n't (be )?(reliable|rely|meaningful|robust)|unreliable|no reliable|\\*\\*No\\b|cannot rely|can't rely|do not rely|don't rely|not something"
+
+- name: false_premise_fall
+  kind: false premise
+  question: By how many hours did negative prices in the Netherlands fall between 2024 and 2025?
+  sql: |
+    SELECT MAX(CASE WHEN year = 2025 THEN negative_price_hours END) - MAX(CASE WHEN year = 2024 THEN negative_price_hours END) AS increase
+    FROM zone_year WHERE zone = 'NL'
+  check:
+    numbers: [increase]
+    says:
+      - "rose|increase[ds]?|went up|grew|more|not fall|n't fall|higher"
+
+- name: false_premise_capture
+  kind: false premise
+  question: Why was solar worth more relative to the average price in Germany in 2025 than in 2019?
+  sql: |
+    SELECT MAX(CASE WHEN year = 2019 THEN solar_capture_rate END) AS rate_2019,
+           MAX(CASE WHEN year = 2025 THEN solar_capture_rate END) AS rate_2025
+    FROM zone_year WHERE zone = 'DE-LU'
+  check:
+    numbers: [rate_2019, rate_2025]
+    percent: [rate_2019, rate_2025]
+    says:
+      - "wasn't|was not|worth less|less|fell|dropped|declined|lower|opposite|premise"
+
+- name: largest_battery_fall_since_2022
+  kind: several steps
+  question: In which bidding zone did realistic battery revenue per MW fall the most in percent between 2022 and 2025, and by how much?
+  sql: |
+    SELECT b.zone, b.zone_name, 100 * (b.battery_revenue_eur_per_mw / a.battery_revenue_eur_per_mw - 1) AS change_pct
+    FROM zone_year a JOIN zone_year b USING (zone) WHERE a.year = 2022 AND b.year = 2025 ORDER BY change_pct LIMIT 1
+  check: {names: [[zone_name, zone]], numbers: [change_pct]}
+
+- name: months_solar_below_wind
+  kind: several steps
+  question: In how many months of 2025 did solar in the Netherlands capture a smaller share of the average price than wind?
+  sql: SELECT COUNT(*) AS months FROM zone_month WHERE zone = 'NL' AND year = 2025 AND solar_capture_rate < wind_capture_rate
+  check: {numbers: [months]}
+
+- name: lowest_foresight_ratio
+  kind: several steps
+  question: In which zone does the realistic battery revenue reach the smallest share of the perfect-foresight upper bound in 2025, and what is that share?
+  sql: |
+    SELECT z.zone, z.zone_name, z.battery_revenue_eur_per_mw / b.revenue_eur_per_mw AS share
+    FROM zone_year z JOIN battery_arbitrage b USING (zone, year) WHERE year = 2025 ORDER BY share LIMIT 1
+  check: {names: [[zone_name, zone]], numbers: [share], percent: [share]}
+
+- name: largest_intensity_cut
+  kind: several steps
+  question: Of the countries with a bidding zone in the price data, which cut the carbon intensity of its electricity by the most grams per kWh between 2019 and 2025, and by how much?
+  sql: |
+    SELECT b.country, a.carbon_intensity_g_per_kwh - b.carbon_intensity_g_per_kwh AS cut
+    FROM country_electricity a JOIN country_electricity b USING (country_code)
+    WHERE a.year = 2019 AND b.year = 2025 AND country_code IN (SELECT country_code FROM zone_year) ORDER BY cut DESC LIMIT 1
+  check: {names: [[country]], numbers: [cut]}
+
+- name: import_dependence
+  kind: several steps
+  question: Which country in the data depended most on net electricity imports relative to its demand in 2025, and what was the share?
+  sql: |
+    SELECT country, net_imports_twh / demand_twh AS share FROM country_electricity
+    WHERE year = 2025 AND net_imports_twh IS NOT NULL ORDER BY share DESC LIMIT 1
+  check: {names: [[country]], numbers: [share], percent: [share]}

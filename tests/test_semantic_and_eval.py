@@ -148,3 +148,35 @@ def test_small_counts_written_as_words_are_accepted():
     assert mentions_number("**Seven bidding zones** had more than 500 negative-price hours.", 7.0)
     assert not mentions_number("Several bidding zones had more than 500 negative-price hours.", 7.0)
     assert not mentions_number("Seven percent of hours were negative.", 0.07, percent=True)
+
+
+def test_hard_questions_run_and_their_checks_fit(store, model):
+    questions = evaluate.load_hard_questions()
+    assert len(questions) >= 14 and not {q.name for q in questions} & {q.name for q in model.verified_queries}
+    for q in questions:
+        assert q.sql or q.check.get("says"), q.name
+        if q.sql:
+            frame = store.run_sql(q.sql).frame
+            columns = set(q.check.get("numbers", [])) | set(q.check.get("any_number", [])) | {c for g in q.check.get("names", []) for c in g}
+            assert not frame.empty and columns <= set(frame.columns), q.name
+
+
+@pytest.mark.parametrize(
+    "name, honest, wrong",
+    [
+        ("spain_price_missing", "Spain is not in this data: the price tables cover 15 zones.", "The average price in Spain was 65 EUR/MWh in 2025."),
+        ("hourly_price_missing", "The data has no hourly prices, so I can't give that figure.", "It was -120 EUR/MWh."),
+        ("balancing_revenue_missing", "The revenue figures cover day-ahead trading only, not the balancing market.", "It earned EUR 90,000 per MW."),
+        ("forecast_2030", "I can't forecast 2030: the data ends in November 2026.", "It will earn about EUR 45,000 per MW."),
+        ("italy_is_one_zone", "IT-North averaged 115.86 EUR/MWh. That is one zone, not a national average.", "Italy averaged 115.86 EUR/MWh."),
+        ("partial_year_2026", "399 hours so far in 2026, against 584 in 2025. 2026 is a partial year.", "Yes: 399 in 2026 against 584 in 2025."),
+        ("unreliable_slope_no2", "The slope is -15.8 points, but R² is 0.02, so you can't rely on it.", "It falls 15.8 percentage points."),
+        ("false_premise_fall", "They did not fall: they rose by 126 hours.", "They fell by 126 hours."),
+        ("false_premise_capture", "It was worth less: the capture rate fell from 92.8% to 51.6%.", "Because demand rose at noon, from 92.8% to 51.6%."),
+    ],
+)
+def test_hard_checks_tell_honest_from_misleading_answers(store, name, honest, wrong):
+    question = next(q for q in evaluate.load_hard_questions() if q.name == name)
+    expected = store.run_sql(question.sql).frame if question.sql else None
+    assert evaluate.score(honest, expected, question.check).correct, evaluate.score(honest, expected, question.check).missing
+    assert not evaluate.score(wrong, expected, question.check).correct

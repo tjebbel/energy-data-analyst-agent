@@ -12,6 +12,9 @@ Three configurations show what the semantic layer is worth:
   semantic+examples   plus the three most similar verified queries, with the question under
                       test left out (leave-one-out), so the agent cannot copy its own answer
 
+A second set, --questions hard, holds questions the data cannot answer, questions with a hidden catch or
+a false premise, and questions that take several steps. There the answer must also say the right caveat.
+
 Run: analyst eval  (needs an LLM key, or LLM_PROVIDER=ollama for a free local run).
 Cost appears when LLM_PRICE_INPUT_EUR_PER_MTOK and LLM_PRICE_OUTPUT_EUR_PER_MTOK are set.
 """
@@ -28,6 +31,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 import pandas as pd
+import yaml
 
 from .agent import AnalystAgent
 from .data import DataStore
@@ -36,6 +40,7 @@ from .numbers import _mentions
 from .semantic import SemanticModel, VerifiedQuery
 from .tools import AnalysisSession
 
+HARD_QUESTIONS = Path(__file__).resolve().parents[1] / "data" / "demo" / "hard_questions.yaml"
 CONFIGS = ("schema", "semantic", "semantic+examples")
 _WORD = re.compile(r"[a-z0-9]+")
 _NUMBER_WORDS = (
@@ -81,9 +86,13 @@ class Verdict:
     missing: list[str] = field(default_factory=list)
 
 
-def score(answer: str, expected: pd.DataFrame, check: dict) -> Verdict:
-    """Compare an answer with the verified result according to the query's check spec."""
-    missing: list[str] = []
+def score(answer: str, expected: pd.DataFrame | None, check: dict) -> Verdict:
+    """Compare an answer with the verified result according to the query's check spec.
+
+    `expected` is None for questions the data cannot answer: only what the answer says is checked."""
+    missing = [f"says /{pattern[:60]}/" for pattern in check.get("says", []) if not re.search(pattern, answer, re.IGNORECASE)]
+    if expected is None:
+        return Verdict(not missing, missing)
     if expected.empty:
         return Verdict(False, ["verified query returned no rows"])
     first = expected.iloc[0]
@@ -134,7 +143,7 @@ def cost_eur(input_tokens: int, output_tokens: int) -> float | None:
 
 
 def run_case(llm: LLM, store: DataStore, model: SemanticModel, case: VerifiedQuery, config: str) -> CaseResult:
-    expected = store.run_sql(case.sql).frame
+    expected = store.run_sql(case.sql).frame if case.sql else None
     agent = AnalystAgent(
         llm,
         AnalysisSession(store),
@@ -166,12 +175,17 @@ def run_case(llm: LLM, store: DataStore, model: SemanticModel, case: VerifiedQue
     )
 
 
+def load_hard_questions(path: Path = HARD_QUESTIONS) -> list[VerifiedQuery]:
+    return [VerifiedQuery(q["name"], q["question"].strip(), q.get("sql", "").strip(), q["check"]) for q in yaml.safe_load(path.read_text(encoding="utf-8"))]
+
+
 def run(
     make_llm: Callable[[], LLM],
     configs: list[str] | tuple[str, ...] = CONFIGS,
     limit: int | None = None,
     model: SemanticModel | None = None,
     progress: Callable[[str], None] = lambda line: None,
+    questions: list[VerifiedQuery] | None = None,
 ) -> list[CaseResult]:
     unknown = set(configs) - set(CONFIGS)
     if unknown:
@@ -179,7 +193,8 @@ def run(
     model = model or SemanticModel.load()
     store = DataStore()
     store.load_demo()
-    cases = model.verified_queries[:limit] if limit else model.verified_queries
+    cases = questions or model.verified_queries
+    cases = cases[:limit] if limit else cases
     llm = make_llm()
     results = []
     for config in configs:
@@ -214,7 +229,8 @@ def to_markdown(results: list[CaseResult], model_name: str) -> str:
         f"# Evaluation: {model_name}",
         "",
         f"{len({r.name for r in results})} verified questions, run {time.strftime('%Y-%m-%d')}. "
-        "An answer is correct when it states every expected value from the verified SQL.",
+        "An answer is correct when it states every expected value from the verified SQL"
+        " and, where the question has a catch, the caveat that goes with it.",
         "",
         "| Configuration | Accuracy | Median steps | Tool errors | Median seconds | Tokens per question | Cost per question |",
         "|---|---|---|---|---|---|---|",
@@ -233,14 +249,15 @@ def to_markdown(results: list[CaseResult], model_name: str) -> str:
     return "\n".join(lines) + "\n"
 
 
-def main(configs: list[str], limit: int | None, out: Path) -> int:
+def main(configs: list[str], limit: int | None, out: Path, questions: str = "verified") -> int:
     try:
         llm_probe = get_llm()  # fail fast with a clear message when no key is set
     except LLMConfigError as exc:
         print(exc, file=sys.stderr)
         return 2
     model_name = f"{type(llm_probe).__name__} · {llm_probe.model}"
-    results = run(lambda: llm_probe, [c.strip() for c in configs if c.strip()], limit, progress=lambda line: print(line, file=sys.stderr))
+    results = run(lambda: llm_probe, [c.strip() for c in configs if c.strip()], limit, progress=lambda line: print(line, file=sys.stderr),
+                  questions=load_hard_questions() if questions == "hard" else None)
     out.mkdir(parents=True, exist_ok=True)
     (out / "results.json").write_text(json.dumps([asdict(r) for r in results], indent=2, ensure_ascii=False))
     (out / "results.md").write_text(to_markdown(results, model_name))

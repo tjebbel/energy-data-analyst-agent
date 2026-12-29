@@ -57,6 +57,7 @@ The same file holds rules such as "annual comparisons use complete years only" a
 
 ```bash
 analyst eval                                  # all 24 questions, 3 configurations
+analyst eval --questions hard --configs schema,semantic --out eval/hard
 analyst eval --configs semantic+examples --limit 5
 ```
 
@@ -84,7 +85,7 @@ Run on 26 December 2026 with `claude-sonnet-5-5`, all 24 questions in each confi
 
 How to read this:
 
-* **A perfect score mostly says the set is too easy.** Six clean tables and 24 questions with one clear answer do not challenge a frontier model. The three configurations cannot be told apart: schema descriptions alone are enough here, and the semantic model adds about a third more tokens without a measurable gain. It should matter more with a weaker model, a larger schema or ambiguous questions; this run does not show it.
+* **A perfect score mostly says the set is too easy.** Six clean tables and 24 questions with one clear answer do not challenge a frontier model. The three configurations cannot be told apart: schema descriptions alone are enough here, and the semantic model adds about a third more tokens without a measurable gain. It should matter more with a weaker model, a larger schema or ambiguous questions; this run does not show it. A harder set now exists for that (`analyst eval --questions hard`): 14 questions the data cannot answer, with a false premise, with a hidden catch such as a partial year, or with several steps. It has not been run yet.
 * **Correct is not the same as well written.** In roughly half of the 72 answers, the agent talked about its own checking: "my earlier answer", "the figure you flagged", "corrected answer". The user never saw that earlier answer. It came from the number check, which sends unverified figures back to the model. The check now asks for a clean final answer that leaves its own work out. A rerun of the `semantic` configuration the same day again scored 24 of 24, and the number of such answers fell from 14 to 1 ([`eval/clean_answers/`](eval/clean_answers/results.json)). The table above was recorded before the change.
 * **The number check still flagged 10 of the 72 answers** after that second round. Some are harmless, such as the "22" in "2021-22" or the "37" in a table description. They have not all been sorted into slips and false alarms.
 * **An earlier run found an error in the data.** On 25 December the same model scored 95%, 100% and 95% on 20 questions and an older dataset of 37 zones. Both misses were the checker's: it looked for the digit 7 where the agent wrote "Seven", and it now accepts number words. More important, one verified value was wrong. The table stored one slope for all of Europe (-0.0113) in a column labelled as fitted per zone. The agent repeated it, but also refitted the line and reported -0.0161 for the Netherlands. The column is now fitted per zone, a test refits it, and -0.0161 is the correct value. Verified queries are only as good as the check behind them: the SQL had been checked, the column had not.
@@ -177,7 +178,7 @@ The Dutch line in this data falls 1.6 points per point of solar share. That is t
 ## Tests
 
 ```bash
-pytest          # 73 tests, no API key needed
+pytest          # 83 tests, no API key needed
 ruff check .
 ```
 
@@ -195,7 +196,7 @@ A scripted stand-in for the LLM drives the agent loop, including SQL errors, the
 
 * The number check catches numbers that appear in no tool result. It cannot catch a correct number used for the wrong conclusion; the step log is there so a person can check.
 * The evaluation answers "did it state the verified values?", not "was the explanation good". Read `eval/results.json` for the answers themselves.
-* 24 verified questions are enough to compare configurations, not to estimate accuracy within a few percent. Add your own to the YAML file.
+* 24 verified and 14 hard questions are enough to compare configurations, not to estimate accuracy within a few percent. Add your own to the YAML file.
 * Conversation state lives in the Streamlit session: one user, one browser tab.
 
 ## Ideas to extend

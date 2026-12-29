@@ -52,6 +52,8 @@ def main(argv: list[str] | None = None) -> int:
     evaluate = commands.add_parser("eval", help="Score the agent on the verified queries (needs an LLM)")
     evaluate.add_argument("--configs", default="schema,semantic,semantic+examples",
                           help="Comma-separated: schema, semantic, semantic+examples")
+    evaluate.add_argument("--questions", choices=("verified", "hard"), default="verified",
+                          help="verified: the queries of the semantic model; hard: unanswerable, misleading and multi-step questions")
     evaluate.add_argument("--limit", type=int, help="Only the first N questions")
     evaluate.add_argument("--out", default="eval", help="Folder for results.md and results.json")
     args = parser.parse_args(argv)
@@ -59,7 +61,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "eval":
         from .evaluate import main as eval_main
 
-        return eval_main(args.configs.split(","), args.limit, Path(args.out))
+        return eval_main(args.configs.split(","), args.limit, Path(args.out), args.questions)
 
     store = _build_store(args)
     if args.command == "tables":
