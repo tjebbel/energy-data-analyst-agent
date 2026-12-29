@@ -18,7 +18,7 @@ It ships with six tables: power prices, the value of solar and battery revenue f
 |---|---|---|
 | Text-to-SQL looks great on benchmarks and gets worse on real business data, and it fails quietly: a wrong column still returns a confident number | A **semantic model** gives the agent agreed metric definitions, units, synonyms and rules, plus **verified queries** as worked examples | [`data/demo/semantic_model.yaml`](data/demo/semantic_model.yaml), [`analyst/semantic.py`](analyst/semantic.py) |
 | Nobody knows how often the answers are right | `analyst eval` checks the agent against the 24 verified queries by running their SQL, in three configurations, with steps, tokens and cost | [`analyst/evaluate.py`](analyst/evaluate.py) |
-| Model-written Python is untrusted code: a prompt injection can turn it into an attack | The code runs in a separate process with no secrets, resource limits and an audit hook that blocks processes, network, native libraries and writes outside its folder, or in a locked-down container | [`analyst/sandbox.py`](analyst/sandbox.py), [`tests/test_sandbox_security.py`](tests/test_sandbox_security.py) |
+| Model-written Python is untrusted code: a prompt injection can turn it into an attack | The code runs in a separate process with no secrets, resource limits and an audit hook that blocks processes, network, native libraries and any file outside its folder, or in a locked-down container | [`analyst/sandbox.py`](analyst/sandbox.py), [`tests/test_sandbox_security.py`](tests/test_sandbox_security.py) |
 | LLMs make arithmetic slips | Every number in the answer must appear in a tool result; if not, the agent has to verify it with a tool | [`analyst/numbers.py`](analyst/numbers.py) |
 
 ## How it works
@@ -41,7 +41,7 @@ flowchart TD
 |---|---|---|
 | Agent orchestrator | [`analyst/agent.py`](analyst/agent.py) | Tool-calling loop: the LLM picks a tool, sees the result, decides the next step (max 10) |
 | Semantic model | [`analyst/semantic.py`](analyst/semantic.py) | Metric definitions and rules in the prompt; the three verified queries most similar to the question as examples |
-| Query database | [`analyst/data.py`](analyst/data.py) | Every source becomes a DuckDB table. Only single `SELECT` statements, no file or URL access, 30 s timeout, row limit |
+| Query database | [`analyst/data.py`](analyst/data.py) | Every source becomes a DuckDB table. Only single `SELECT` statements on loaded tables, checked on the parsed query; the connection itself has no file or URL access; 30 s timeout, row limit |
 | Run code | [`analyst/sandbox.py`](analyst/sandbox.py) | Python away from the app, with layered limits (see Security) |
 | Generate chart | [`analyst/charts.py`](analyst/charts.py) | Plotly charts with a title, a subtitle (unit and source) and one highlighted category in orange |
 | Interpret results, checks numbers | [`analyst/numbers.py`](analyst/numbers.py) | Numbers in the answer must come from tool results |
@@ -95,7 +95,7 @@ How to read this:
 
 LLM-generated code has to be treated as untrusted output. In 2025 PandasAI, a popular library for exactly this kind of agent, was found to allow remote code execution through prompt injection (CVE-2024-12366), and NVIDIA's AI red team showed how such guards get bypassed. So the Python tool has two executors:
 
-* **`process` (default):** a separate `python -I` process in a temporary folder, with only allowlisted environment variables (no API keys can leak), `HOME` pointed at that folder, CPU, memory and file-size limits, a wall-clock timeout, and a [PEP 578](https://peps.python.org/pep-0578/) audit hook that blocks starting processes, opening sockets, loading native libraries with ctypes, reading credential files (`~/.ssh`, `.env`, cloud configs) and writing or deleting anything outside the folder. Audit hooks are a tripwire, not a security boundary, so this mode is for one user on their own machine.
+* **`process` (default):** a separate `python -I` process in a temporary folder, with only allowlisted environment variables (no API keys can leak), `HOME` pointed at that folder, CPU, memory and file-size limits, a wall-clock timeout, and a [PEP 578](https://peps.python.org/pep-0578/) audit hook that blocks starting processes, opening sockets, loading native libraries with ctypes, and reading, listing, writing or deleting anything outside the folder. The only files it may read elsewhere are Python, its packages and the time zone database. Audit hooks are a tripwire, not a security boundary, so this mode is for one user on their own machine.
 * **`docker`:** the same runner in a container with no network, a read-only root filesystem, all capabilities dropped, and memory, CPU and process limits. Use it whenever other people can send questions:
 
   ```bash
@@ -103,7 +103,9 @@ LLM-generated code has to be treated as untrusted output. In 2025 PandasAI, a po
   ANALYST_SANDBOX=docker streamlit run app.py
   ```
 
-[`tests/test_sandbox_security.py`](tests/test_sandbox_security.py) holds red-team tests: ordinary pandas and scipy work still runs, while subprocesses, `os.system`, `fork`, raw `_posixsubprocess`, sockets, HTTP, ctypes, credential files, writes and deletes outside the folder, endless loops and memory bombs are stopped, and API keys never reach the child. CI runs them on Linux and macOS. `ANALYST_SANDBOX=docker pytest tests/test_sandbox_security.py` runs them against the container. SQL is limited to single `SELECT` statements on read-only connections, with DuckDB's file-reading functions blocked.
+[`tests/test_sandbox_security.py`](tests/test_sandbox_security.py) holds red-team tests: ordinary pandas and scipy work still runs, while subprocesses, `os.system`, `fork`, raw `_posixsubprocess`, sockets, HTTP, ctypes, reads, links, writes and deletes outside the folder, endless loops and memory bombs are stopped, and API keys never reach the child. CI runs them on Linux and macOS. `ANALYST_SANDBOX=docker pytest tests/test_sandbox_security.py` runs them against the container.
+
+**SQL has two guards.** The check reads DuckDB's own parse tree, not the text of the query: a query may name loaded tables, its own CTEs and a few table functions such as `unnest`, so quoted function names, comments inside a call and `FROM 'file.csv'` do not get past it. Behind it, the connection that runs the query has `enable_external_access` switched off and its configuration locked, which DuckDB cannot undo. CSV files are read by a separate connection, and an attached DuckDB or SQLite file stays readable after the lock. If a server database refuses to work that way, the connection stays unlocked and only the first guard applies. An earlier version matched function names with a regular expression; [`tests/test_data.py`](tests/test_data.py) holds the queries that slipped through it.
 
 ## Run it
 
@@ -164,7 +166,7 @@ Column descriptions are in [`data/demo/dictionary.json`](data/demo/dictionary.js
 
 **Data licences.** The repository keeps to openly licensed prices:
 
-* **Prices, and everything derived from them:** Bundesnetzagentur | SMARD.de via [Energy-Charts](https://api.energy-charts.info/), CC BY 4.0, aggregated by me. Energy-Charts applies that licence to AT, BE, CH, CZ, DE-LU, DK1, DK2, FR, HU, IT-North, NL, NO2, PL, SE4 and SI, and limits other zones, derived data included, to private and internal use. An earlier version shipped 37 zones; the other 22 are gone.
+* **Prices, and everything derived from them:** Bundesnetzagentur | SMARD.de via [Energy-Charts](https://api.energy-charts.info/), CC BY 4.0, aggregated in this repository. Energy-Charts applies that licence to AT, BE, CH, CZ, DE-LU, DK1, DK2, FR, HU, IT-North, NL, NO2, PL, SE4 and SI, and limits other zones, derived data included, to private and internal use. An earlier version shipped 37 zones; the other 22 are gone.
 * **Electricity mix:** [Our World in Data](https://github.com/owid/energy-data), CC BY 4.0, mainly based on Ember.
 * **PPA prices:** single figures quoted from LevelTen and KYOS with the source per row. Their reuse terms are not confirmed, so check them before you reuse this table.
 * `market_segment` was assigned by clustering all 37 zones in the source project; the labels were not recomputed for 15.
@@ -178,7 +180,7 @@ The Dutch line in this data falls 1.6 points per point of solar share. That is t
 ## Tests
 
 ```bash
-pytest          # 83 tests, no API key needed
+pytest          # 108 tests, no API key needed
 ruff check .
 ```
 
@@ -186,7 +188,7 @@ A scripted stand-in for the LLM drives the agent loop, including SQL errors, the
 
 ## Trade-offs and what I would change
 
-* **DuckDB for everything.** Every CSV and database table becomes a DuckDB table, so the agent learns one SQL dialect and I can block file access in one place. The cost: questions run on a copy, not on the live source database.
+* **DuckDB for everything.** Every CSV and database table becomes a DuckDB table, so the agent learns one SQL dialect and file access is blocked in one place. The cost: questions run on a copy, not on the live source database.
 * **A curated semantic model.** Two dozen verified queries are small enough to check one by one and are the reason the evaluation exists. They do not scale to hundreds of tables; drafting the model automatically and having a person review it is the next step.
 * **An audit hook instead of a container by default.** The process sandbox starts in milliseconds and needs no Docker, which suits one user on a laptop. It is a tripwire, not a boundary, so anything multi-user should run the Docker executor.
 * **Execution-based scoring.** Comparing the answer with the verified SQL result is cheap and objective, but it rewards stating the right numbers, not explaining them well. With more time I would add a small human-rated set.

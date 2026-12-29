@@ -32,6 +32,7 @@ def start_session() -> None:
     st.session_state.store = store
     st.session_state.session = session
     st.session_state.turns = []
+    st.session_state.loaded = set()  # uploads in this store; a new conversation starts a new store and loads them again
     st.session_state.llm_error = None
     try:
         st.session_state.agent = AnalystAgent(get_llm(), session, semantic=SemanticModel.load())
@@ -50,11 +51,11 @@ agent: AnalystAgent | None = st.session_state.agent
 with st.sidebar:
     st.header("Data")
     for upload in st.file_uploader("Upload CSV files", type=["csv"], accept_multiple_files=True) or []:
-        key = f"loaded::{upload.name}::{upload.size}"
-        if key not in st.session_state:
+        key = (upload.name, upload.size)
+        if key not in st.session_state.loaded:
             try:
                 info = store.add_csv(upload)
-                st.session_state[key] = True
+                st.session_state.loaded.add(key)
                 st.success(f"Loaded {info.name} ({info.rows:,} rows)")
             except Exception as exc:
                 st.error(f"{upload.name}: {exc}")

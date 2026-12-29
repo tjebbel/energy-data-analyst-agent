@@ -71,14 +71,30 @@ def test_native_libraries_via_ctypes_are_blocked():
     assert "blocked" in blocked("import ctypes; ctypes.CDLL(None)")
 
 
-def test_credential_files_cannot_be_read(tmp_path):
-    secret = tmp_path / ".ssh" / "id_rsa"
-    secret.parent.mkdir()
-    secret.write_text("PRIVATE KEY")
-    assert "credential" in blocked(f"print(open({str(secret)!r}).read())")
-    dotenv = tmp_path / ".env"
-    dotenv.write_text("ANTHROPIC_API_KEY=sk-test")
-    assert "credential" in blocked(f"print(open({str(dotenv)!r}).read())")
+def test_files_outside_the_folder_cannot_be_read(tmp_path):
+    for name in (".ssh/id_rsa", ".env", "notes.txt", "bank/statement.csv"):
+        path = tmp_path / name
+        path.parent.mkdir(exist_ok=True)
+        path.write_text("private")
+        assert "outside" in blocked(f"print(open({str(path)!r}).read())")
+    assert "outside" in blocked(f"print(pd.read_csv({str(tmp_path / 'bank' / 'statement.csv')!r}))")
+    assert "outside" in blocked(f"import os; print(os.listdir({str(tmp_path)!r}))")
+    assert "outside" in blocked(f"import pathlib; print(list(pathlib.Path({str(tmp_path)!r}).iterdir()))")
+    assert "outside" in blocked("import os; print(os.listdir(os.path.dirname(os.getcwd())))")
+
+
+def test_a_link_in_the_folder_does_not_open_the_door(tmp_path):
+    secret = tmp_path / "secret.txt"
+    secret.write_text("private")
+    result = run_python(f"import os\nos.symlink({str(secret)!r}, 'link.txt')\nprint(open('link.txt').read())", timeout_s=20)
+    assert not result.ok and "outside" in result.error and "private" not in result.stdout
+
+
+def test_packages_and_time_zones_can_still_be_loaded():
+    code = "import scipy.optimize, scipy.signal\nresult = str(pd.Timestamp('2025-07-01 12:00', tz='Europe/Amsterdam').utcoffset())"
+    result = run_python(code, timeout_s=60)
+    assert result.ok, result.error
+    assert "2:00:00" in result.value
 
 
 def test_nothing_outside_the_folder_can_be_written_or_deleted(tmp_path):

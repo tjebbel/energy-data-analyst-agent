@@ -8,7 +8,8 @@ code never runs in the app process. Two executors:
   - a minimal environment (allowlist, so API keys and tokens never reach it) and HOME set to the folder;
   - CPU, memory and file-size limits (POSIX ``setrlimit``) and a wall-clock timeout;
   - a PEP 578 audit hook that blocks starting processes, opening sockets, loading native libraries
-    with ctypes, reading credential files, and writing or deleting anything outside the folder.
+    with ctypes, and reading, listing, writing or deleting anything outside the folder. The only
+    files it may read elsewhere are Python itself, its packages and the time zone database.
   Audit hooks are a tripwire, not a security boundary (native code can bypass them); this executor
   is meant for a single user on their own machine.
 
@@ -78,8 +79,13 @@ def _install_guard():
     })
     path_events = frozenset({"os.remove", "os.rmdir", "os.rename", "os.replace", "shutil.rmtree", "os.truncate",
                              "os.chmod", "os.chown", "os.symlink", "os.link", "os.mkdir", "os.utime"})
-    secret_dirs = ("/.ssh/", "/.aws/", "/.gnupg/", "/.kube/", "/.docker/", "/.config/gcloud/", "/keychains/")
-    secret_files = (".netrc", ".git-credentials", ".pypirc", "id_rsa", "id_ed25519", ".env")
+    # Reading is allowed in the folder, in the Python installation and in a few system files.
+    readable = [os.path.realpath(p) for p in (sys.prefix, sys.exec_prefix, sys.base_prefix, sys.base_exec_prefix,
+                os.path.dirname(os.__file__), os.path.dirname(os.path.dirname(pd.__file__)),
+                "/usr/share/zoneinfo", "/var/db/timezone", "/etc/localtime", "/dev/null", "/dev/urandom")]
+    readable = tuple(p for p in readable if p != os.sep)
+    listing = frozenset({"os.listdir", "os.scandir", "os.walk", "os.fwalk", "glob.glob", "glob.glob/2", "pathlib.Path.glob",
+                         "pathlib.Path.rglob"})
     write_flags = os.O_WRONLY | os.O_RDWR | os.O_APPEND | os.O_CREAT | os.O_TRUNC
 
     def real(path):
@@ -89,10 +95,11 @@ def _install_guard():
         p = real(path)
         return p == workdir or p.startswith(workdir + os.sep)
 
-    def secret(path):
-        p = real(path).lower()
-        name = os.path.basename(p)
-        return any(d in p + "/" for d in secret_dirs) or name in secret_files or name.startswith(".env.")
+    def may_read(path):
+        p = real(path)
+        if os.path.basename(p).lower().startswith(".env"):  # a .env next to the virtual environment
+            return False
+        return inside(path) or any(p == root or p.startswith(root + os.sep) for root in readable)
 
     def guard(event, args):
         if event in blocked:
@@ -100,11 +107,17 @@ def _install_guard():
         if event == "open" and args and isinstance(args[0], (str, bytes, os.PathLike)):
             mode = args[1] if len(args) > 1 else None
             flags = args[2] if len(args) > 2 and isinstance(args[2], int) else 0
-            if secret(args[0]):
-                raise PermissionError("reading credential files is blocked in the analysis sandbox")
             writing = (isinstance(mode, str) and any(c in mode for c in "wax+")) or bool(flags & write_flags)
             if writing and not inside(args[0]):
                 raise PermissionError("writing outside the sandbox folder is blocked")
+            if not may_read(args[0]):
+                raise PermissionError("reading outside the sandbox folder is blocked; use `results` for the data")
+        elif event in listing:
+            target = args[0] if args and args[0] is not None else "."
+            if event.startswith(("glob", "pathlib")):  # patterns: the folder they start in is checked by os.scandir
+                return
+            if isinstance(target, (str, bytes, os.PathLike)) and not may_read(target):
+                raise PermissionError("listing folders outside the sandbox folder is blocked")
         elif event in path_events:
             for arg in args[:2]:
                 if isinstance(arg, (str, bytes, os.PathLike)) and not inside(arg):

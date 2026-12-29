@@ -27,3 +27,11 @@ def test_years_small_counts_dates_and_list_markers_are_ignored():
 
 def test_numbers_from_the_question_count_as_evidence():
     assert unverified_numbers("Above EUR 150 per MW", EVIDENCE + ["more than 150 per MW?"]) == []
+
+
+def test_scientific_notation_year_ranges_and_p_value_bounds():
+    evidence = ["r=0.991, p=2.13e-11, slope=-15.8"]
+    for text in ("p = 2.1e-11", "p ≈ 2.1 × 10⁻¹¹", "p = 2.1 x 10^-11", "p < 0.001", "Prices peaked in 2021–22 and fell in 2019-2025."):
+        assert unverified_numbers(text, evidence) == [], text
+    assert unverified_numbers("p = 4 × 10⁻⁶", evidence) == ["4e-6"]
+    assert unverified_numbers("p < 0.001", ["p=0.04"]) == ["0.001"]
