@@ -1,0 +1,44 @@
+name: evaluation with a local model
+
+# How far does the agent get with a free model on an ordinary computer? Runs the evaluation with Ollama.
+# No API key, no cost; a few hours on a CPU. Results are in the job summary.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [.github/workflows/local-model.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  evaluate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      matrix:
+        questions: [verified, hard]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -e .
+      - name: Install and start Ollama
+        run: |
+          curl -fsSL https://ollama.com/install.sh | sh
+          sudo systemctl stop ollama || true
+          OLLAMA_CONTEXT_LENGTH=16384 OLLAMA_NUM_PARALLEL=1 OLLAMA_KEEP_ALIVE=-1 nohup ollama serve > ollama.log 2>&1 &
+          for i in $(seq 30); do curl -sf http://localhost:11434/api/version && break; sleep 2; done
+          ollama pull qwen2.5:7b
+      - run: analyst eval --questions ${{ matrix.questions }} --configs semantic --out eval-local
+        env:
+          LLM_PROVIDER: ollama
+      - run: cat eval-local/results.md | tee -a "$GITHUB_STEP_SUMMARY"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: results-${{ matrix.questions }}
+          path: eval-local/
