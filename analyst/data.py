@@ -115,11 +115,11 @@ def validate_sql(sql: str, tables: Iterable[str] | None = None) -> str:
         statements = duckdb.extract_statements(cleaned)
     except duckdb.Error as exc:
         raise SQLRejected(f"Could not parse the SQL: {exc}") from exc
-    if len(statements) != 1:
+    kind = statements[0].type.name if len(statements) == 1 else "MULTI"
+    if kind == "MULTI":  # DuckDB turns a PIVOT without a value list into several statements
+        if ";" not in cleaned and re.search(r"\bpivot\b", cleaned, re.IGNORECASE):
+            raise SQLRejected("A PIVOT has to list its values: PIVOT t ON year IN (2024, 2025) USING sum(x).")
         raise SQLRejected("Send exactly one SQL statement.")
-    kind = statements[0].type.name
-    if kind == "MULTI":
-        raise SQLRejected("A PIVOT has to list its values: PIVOT t ON year IN (2024, 2025) USING sum(x).")
     if kind != "SELECT":
         raise SQLRejected(f"Only read-only SELECT queries are allowed (got {kind}).")
 

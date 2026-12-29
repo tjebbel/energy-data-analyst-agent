@@ -186,13 +186,13 @@ ruff check .
 
 A scripted stand-in for the LLM drives the agent loop, including SQL errors, the number check, the step limit, the semantic model in the prompt, the evaluation harness and a full chat turn in the Streamlit app. The sandbox tests run real escape attempts.
 
-## Trade-offs and what I would change
+## Trade-offs and what to change next
 
 * **DuckDB for everything.** Every CSV and database table becomes a DuckDB table, so the agent learns one SQL dialect and file access is blocked in one place. The cost: questions run on a copy, not on the live source database.
 * **A curated semantic model.** Two dozen verified queries are small enough to check one by one and are the reason the evaluation exists. They do not scale to hundreds of tables; drafting the model automatically and having a person review it is the next step.
 * **An audit hook instead of a container by default.** The process sandbox starts in milliseconds and needs no Docker, which suits one user on a laptop. It is a tripwire, not a boundary, so anything multi-user should run the Docker executor.
-* **Execution-based scoring.** Comparing the answer with the verified SQL result is cheap and objective, but it rewards stating the right numbers, not explaining them well. With more time I would add a small human-rated set.
-* **What I would change first:** run the evaluation in CI on a small local model, so a prompt change that lowers accuracy fails the build.
+* **Execution-based scoring.** Comparing the answer with the verified SQL result is cheap and objective, but it rewards stating the right numbers, not explaining them well. A small human-rated set would fill that gap.
+* **First in line:** run the evaluation in CI on a small local model, so a prompt change that lowers accuracy fails the build.
 
 ## Limits
 
