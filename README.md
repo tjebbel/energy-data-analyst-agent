@@ -140,6 +140,8 @@ Set `LLM_PROVIDER` in `.env`:
 | OpenAI | `LLM_PROVIDER=openai` + `OPENAI_API_KEY` | `gpt-5-mini` | pay per use |
 | Ollama | `LLM_PROVIDER=ollama`, then `ollama pull qwen2.5:7b` | `qwen2.5:7b` | free, runs on your Mac |
 
+Ollama reads only 4,096 tokens of a prompt by default and drops the rest without saying so; this app sends more. Start it with a larger window: `OLLAMA_CONTEXT_LENGTH=16384 ollama serve`. The app warns when a prompt was probably cut.
+
 `LLM_MODEL` overrides the default model. Smaller local models make more SQL mistakes; the error loop, the semantic model and the number check catch many of them, and `analyst eval` tells you how many.
 
 ## Questions to try
@@ -180,7 +182,7 @@ The Dutch line in this data falls 1.6 points per point of solar share. That is t
 ## Tests
 
 ```bash
-pytest          # 108 tests, no API key needed
+pytest          # 109 tests, no API key needed
 ruff check .
 ```
 
