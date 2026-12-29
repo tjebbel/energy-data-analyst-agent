@@ -10,6 +10,7 @@ from dotenv import load_dotenv
 from analyst.agent import AgentResult, AnalystAgent
 from analyst.data import DataStore
 from analyst.llm import LLMConfigError, get_llm
+from analyst.report import build as build_report
 from analyst.semantic import SemanticModel
 from analyst.tools import AnalysisSession
 
@@ -80,6 +81,13 @@ with st.sidebar:
     st.divider()
     if agent:
         st.caption(f"Model: `{agent.llm.model}`")
+    if agent and st.session_state.turns:
+        st.download_button(
+            "Save as report (HTML)",
+            build_report([(t["question"], t["result"]) for t in st.session_state.turns], session, agent.llm.model),
+            file_name="analysis.html",
+            mime="text/html",
+        )
     if st.button("New conversation"):
         start_session()
         st.rerun()

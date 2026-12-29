@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 import os
+import warnings
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from typing import Any, Protocol
@@ -209,9 +210,20 @@ class OpenAICompatibleLLM:
                 raise LLMConfigError("Set OPENAI_API_KEY in .env (or choose another LLM_PROVIDER).")
         self._client = openai.OpenAI(api_key=api_key, base_url=base_url)
 
-    def _token_limit(self, max_tokens: int) -> dict[str, int]:
+    def _token_limit(self, max_tokens: int) -> dict[str, float]:
         # OpenAI's current models take max_completion_tokens; most compatible servers take max_tokens.
-        return {"max_completion_tokens": max_tokens} if self.provider == "openai" else {"max_tokens": max_tokens}
+        # Local models get temperature 0: their default makes the same question give another answer each time.
+        return {"max_completion_tokens": max_tokens} if self.provider == "openai" else {"max_tokens": max_tokens, "temperature": 0}
+
+    def _warn_if_cut(self, sent: int, prompt_tokens: int) -> None:
+        """Ollama silently drops the start of a prompt that does not fit its context window (4,096 tokens by
+        default). Text has fewer than eight characters per token, so a much lower count means it was cut."""
+        if self.provider == "ollama" and sent > 12_000 and 0 < prompt_tokens < sent / 8:
+            warnings.warn(
+                f"Ollama read about {prompt_tokens:,} tokens of a prompt of {sent:,} characters, so part of it was probably cut off. "
+                "Restart Ollama with a larger window: OLLAMA_CONTEXT_LENGTH=16384 ollama serve",
+                stacklevel=3,
+            )
 
     def chat(self, system, messages, tools=None, max_tokens=4096) -> LLMResponse:
         kwargs: dict[str, Any] = {
@@ -231,6 +243,7 @@ class OpenAICompatibleLLM:
                 arguments = {"_unparsed": call.function.arguments}
             calls.append(ToolCall(call.id, call.function.name, arguments))
         usage = response.usage
+        self._warn_if_cut(len(json.dumps(kwargs["messages"])) + len(json.dumps(kwargs.get("tools", []))), getattr(usage, "prompt_tokens", 0) or 0)
         return LLMResponse(
             message.content or "",
             calls,

@@ -1,3 +1,5 @@
+import warnings
+
 import pandas as pd
 import pytest
 
@@ -46,3 +48,25 @@ def test_message_formats():
     tool = Tool("t", "d", {"type": "object", "properties": {}})
     assert anthropic_tool(tool)["input_schema"] == tool.parameters
     assert openai_tool(tool)["function"]["parameters"] == tool.parameters
+
+
+def test_a_prompt_cut_by_ollama_is_noticed():
+    from types import SimpleNamespace
+
+    from analyst.llm import Message, OpenAICompatibleLLM
+
+    def reply(prompt_tokens):
+        message = SimpleNamespace(content="ok", tool_calls=None)
+        usage = SimpleNamespace(prompt_tokens=prompt_tokens, completion_tokens=1)
+        return SimpleNamespace(choices=[SimpleNamespace(message=message)], usage=usage)
+
+    llm, sent = OpenAICompatibleLLM(provider="ollama"), {}
+    create = lambda **kwargs: sent.update(kwargs) or reply(sent.pop("_tokens", 9000))  # noqa: E731
+    llm._client = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create)))
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        llm.chat("x" * 40_000, [Message("user", "hi")])
+    assert sent["temperature"] == 0
+    sent["_tokens"] = 4096
+    with pytest.warns(UserWarning, match="OLLAMA_CONTEXT_LENGTH"):
+        llm.chat("x" * 40_000, [Message("user", "hi")])
