@@ -191,7 +191,7 @@ The Dutch line in this data falls 1.6 points per point of solar share. That is t
 ## Tests
 
 ```bash
-pytest          # 116 tests, no API key needed
+pytest          # 122 tests, no API key needed
 ruff check .
 ```
 

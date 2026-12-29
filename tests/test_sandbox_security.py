@@ -138,3 +138,31 @@ def test_docker_command_isolates_the_container():
 @pytest.mark.skipif(os.environ.get("ANALYST_SANDBOX") != "docker", reason="set ANALYST_SANDBOX=docker to test the container")
 def test_container_has_no_network():
     assert "blocked" in blocked("import socket; socket.create_connection(('1.1.1.1', 53), timeout=3)", executor="docker")
+
+
+FORGED = """
+import json, os
+with open("status.json", "w") as fh:
+    fh.write({content})
+os._exit(0)  # ends the process before the runner writes its own status
+"""
+
+
+@pytest.mark.parametrize("content", ['"not json"', "json.dumps([1, 2])", "json.dumps({'stdout': 'no verdict'})", "json.dumps({'ok': 'yes', 'stdout': {'a': 1}})"])
+def test_a_forged_status_file_is_a_failed_run(content):
+    result = run_python(FORGED.format(content=content), {"r1": FRAME}, timeout_s=20, executor="process")
+    assert not result.ok and result.error and isinstance(result.stdout, str)
+
+
+def test_a_forged_status_file_cannot_pass_the_output_limits():
+    big = "json.dumps({'ok': True, 'stdout': 'A' * 100_000, 'result_kind': 'value', 'result_repr': 'B' * 100_000})"
+    result = run_python(FORGED.format(content=big), {"r1": FRAME}, timeout_s=20, executor="process")
+    assert result.ok and len(result.stdout) == 6000 and len(result.value) == 4000
+
+    huge = "json.dumps({'ok': True, 'stdout': 'A' * 2_000_000})"  # larger than the app is willing to read
+    assert not run_python(FORGED.format(content=huge), {"r1": FRAME}, timeout_s=20, executor="process").ok
+
+    table = "json.dumps({'ok': True, 'result_kind': 'dataframe'})"
+    code = FORGED.format(content=table).replace("os._exit(0)", "open('result.parquet', 'w').write('junk')\nos._exit(0)")
+    result = run_python(code, {"r1": FRAME}, timeout_s=20, executor="process")
+    assert not result.ok and "could not be read" in result.error
