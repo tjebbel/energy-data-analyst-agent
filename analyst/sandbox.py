@@ -203,7 +203,8 @@ log = logging.getLogger("analyst")
 SANDBOX_EXEC = "/usr/bin/sandbox-exec"
 # System folders the interpreter and its libraries load from. Nothing a user keeps lives here.
 _MAC_SYSTEM = ("/usr/lib", "/usr/share", "/System", "/Library/Frameworks", "/Library/Developer/CommandLineTools", "/Library/Apple",
-               "/opt/homebrew", "/usr/local", "/dev", "/private/var/db/timezone", "/private/var/db/dyld", "/private/etc/localtime")
+               "/opt/homebrew", "/usr/local", "/dev", "/private/var/db/timezone", "/private/var/db/dyld", "/private/preboot/Cryptexes",
+               "/private/etc/localtime")
 
 
 def _python_roots() -> list[str]:
@@ -237,15 +238,19 @@ def seatbelt_profile(workdir: Path) -> str:
 
 
 @lru_cache(maxsize=1)
-def os_sandbox() -> bool:
-    """True when the child can run under macOS's sandbox-exec. Tried once, with the real imports.
+def os_sandbox_problem() -> str:
+    """Why the child cannot run under macOS's sandbox-exec, or "" when it can. Tried once, with the real imports.
 
     Apple marks sandbox-exec as deprecated but ships it, and its own tools use it. If it is missing, or
     this Python cannot start under the profile (an unusual installation), the child runs as before with
     the audit hook only, and a warning says so. ANALYST_OS_SANDBOX=0 switches it off.
     """
-    if sys.platform != "darwin" or os.environ.get("ANALYST_OS_SANDBOX", "1") == "0" or not os.path.exists(SANDBOX_EXEC):
-        return False
+    if sys.platform != "darwin":
+        return "not macOS"
+    if os.environ.get("ANALYST_OS_SANDBOX", "1") == "0":
+        return "switched off with ANALYST_OS_SANDBOX=0"
+    if not os.path.exists(SANDBOX_EXEC):
+        return f"{SANDBOX_EXEC} is missing"
     with tempfile.TemporaryDirectory(prefix="analyst_probe_") as tmp:
         workdir = Path(tmp).resolve()
         command = [SANDBOX_EXEC, "-p", seatbelt_profile(workdir), sys.executable, "-I", "-c",
@@ -253,12 +258,17 @@ def os_sandbox() -> bool:
         try:
             proc = subprocess.run(command, cwd=workdir, env=_child_env(workdir), capture_output=True, text=True, timeout=120)
         except (OSError, subprocess.SubprocessError) as exc:
-            log.warning("macOS sandbox not used: %s", exc)
-            return False
+            return f"sandbox-exec did not run: {exc}"
         if proc.returncode != 0 or not (workdir / "probe.txt").exists():
-            log.warning("macOS sandbox not used: Python does not start under it (%s)", (proc.stderr or "").strip()[-300:])
-            return False
-    return True
+            return f"Python does not start under it (exit {proc.returncode}): {(proc.stderr or '').strip()[-1500:]}"
+    return ""
+
+
+def os_sandbox() -> bool:
+    problem = os_sandbox_problem()
+    if problem and sys.platform == "darwin" and "ANALYST_OS_SANDBOX" not in problem:
+        log.warning("macOS sandbox not used: %s", problem)
+    return not problem
 
 
 def docker_command(workdir: Path, timeout_s: float, limits: Limits, image: str | None = None) -> list[str]:

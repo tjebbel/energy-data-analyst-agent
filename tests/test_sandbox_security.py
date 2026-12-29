@@ -10,7 +10,7 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
-from analyst.sandbox import Limits, docker_command, os_sandbox, run_python, seatbelt_profile
+from analyst.sandbox import Limits, docker_command, os_sandbox, os_sandbox_problem, run_python, seatbelt_profile
 
 FRAME = pd.DataFrame({"zone": ["NL", "NL", "DE-LU", "DE-LU"], "year": [2024, 2025, 2024, 2025], "hours": [458, 584, 457, 573]})
 
@@ -181,7 +181,7 @@ on_macos = pytest.mark.skipif(sys.platform != "darwin" or os.environ.get("ANALYS
 
 @on_macos
 def test_macos_kernel_sandbox_is_in_use():
-    assert os_sandbox(), "sandbox-exec should work here; the log says why it was not used"
+    assert os_sandbox(), os_sandbox_problem()
 
 
 @on_macos
