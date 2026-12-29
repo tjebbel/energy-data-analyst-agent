@@ -35,3 +35,7 @@ def test_scientific_notation_year_ranges_and_p_value_bounds():
         assert unverified_numbers(text, evidence) == [], text
     assert unverified_numbers("p = 4 × 10⁻⁶", evidence) == ["4e-6"]
     assert unverified_numbers("p < 0.001", ["p=0.04"]) == ["0.001"]
+
+
+def test_a_number_too_large_for_a_float_is_flagged_not_a_crash():
+    assert unverified_numbers("The total is 1e400 MWh, or 3 × 10^400.", ["r1: 5 rows"]) == ["1e400", "3e400"]

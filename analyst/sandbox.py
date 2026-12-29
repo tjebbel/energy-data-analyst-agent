@@ -246,14 +246,40 @@ def run_python(
             if proc.returncode in (-9, 137, 124):  # killed by a limit or by `timeout`
                 return PythonResult(ok=False, error="The code was stopped: it hit the time or memory limit of the sandbox.")
             return PythonResult(ok=False, error=(proc.stderr or "The Python process failed without output.")[-3000:])
+        return _read_result(workdir, status_file)
+
+
+_UNREADABLE = "The sandbox did not return a readable result; the code may have ended the process itself."
+
+
+def _read_result(workdir: Path, status_file: Path) -> PythonResult:
+    """Read what the run left behind, without trusting it.
+
+    The code runs in the folder the result is written to: it can write a status file of its own and
+    end the process before the runner does. So every field is checked for its type and cut to the
+    runner's own limits here, in the app.
+    """
+    try:
+        if status_file.stat().st_size > 1_000_000:
+            return PythonResult(ok=False, error=_UNREADABLE)
         status = json.loads(status_file.read_text())
-        frame = None
-        if status.get("result_kind") == "dataframe":
+    except (OSError, ValueError):
+        return PythonResult(ok=False, error=_UNREADABLE)
+    if not isinstance(status, dict):
+        return PythonResult(ok=False, error=_UNREADABLE)
+
+    def text(key: str) -> str:
+        value = status.get(key)
+        return value if isinstance(value, str) else ""
+
+    ok = status.get("ok") is True
+    stdout, error, value = text("stdout")[-6000:], text("error")[-6000:], text("result_repr")[:4000] or None
+    frame = None
+    if status.get("result_kind") == "dataframe":
+        try:
             frame = pd.read_parquet(workdir / "result.parquet")
-        return PythonResult(
-            ok=status["ok"],
-            stdout=status.get("stdout", ""),
-            error=status.get("error", ""),
-            frame=frame,
-            value=status.get("result_repr"),
-        )
+        except Exception:  # not a table the app can read
+            return PythonResult(ok=False, stdout=stdout, error=error or "The result table could not be read.")
+    if not ok and not error:
+        error = "The code failed without a message."
+    return PythonResult(ok=ok, stdout=stdout, error=error, frame=frame, value=value)

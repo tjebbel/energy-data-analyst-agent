@@ -6,6 +6,7 @@ its head or made it up. The agent then asks it to verify those numbers with a to
 """
 from __future__ import annotations
 
+import math
 import re
 from dataclasses import dataclass
 
@@ -74,7 +75,7 @@ def _mentions(text: str) -> list[Mention]:
 
 def _trivial(m: Mention) -> bool:
     """Small counts (top 5, 3 zones) and years are not worth checking."""
-    if m.suffix or m.has_decimals or m.value != int(m.value):
+    if m.suffix or m.has_decimals or not math.isfinite(m.value) or m.value != int(m.value):  # 1e400 reads as infinity
         return False
     return m.value <= 10 or 1900 <= m.value <= 2100
 
@@ -110,7 +111,7 @@ def unverified_numbers(answer: str, evidence: list[str], rel_tol: float = 0.005)
         if m.percent:  # 62% may be stored as 0.62
             targets.append(m.value / 100)
             tolerances.append(m.tolerance / 100)
-        ok = any(
+        ok = math.isfinite(m.value) and any(  # infinity would be within tolerance of everything
             abs(v - target) <= max(tol, rel_tol * abs(target))
             for v in values
             for target, tol in zip(targets, tolerances, strict=True)
