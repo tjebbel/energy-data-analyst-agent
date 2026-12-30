@@ -106,9 +106,12 @@ How to read this:
   | `schema`, tables and columns only | 20 (83%) | 4 (29%) |
   | `semantic`, first run | 19 (79%) | 5 (36%) |
   | `semantic`, second run | 18 (75%) | 4 (29%) |
+  | `schema`, with notes at the result | 18 (75%) | 5 (36%) |
+  | `semantic`, with notes at the result | 20 (83%) | 5 (36%) |
 
   On the hard set it mostly misses the catch, for example that 2026 is a partial year. So the hard questions are hard for a small model, and a local model is not a safe default for this agent.
-* **The semantic model did not help the small model.** The two `semantic` runs differ from each other by one question per set, and `schema` differs from them by at most two, so this shows no gain and no clear loss. It did make the prompt longer and the answers slower (92 against 40 seconds per verified question). Whether the semantic model helps a stronger model on the hard questions has not been measured: the frontier model has not been run on them yet.
+* **Notes next to the numbers fixed one question and did not move the score.** After these runs the agent got [notes](analyst/notes.py) that travel with a query result, such as "2026 is a partial year". With the semantic model, which holds that caveat, the question that compares 2026 with 2025 went right for the first time. The Italian one, where the note says that IT-North is not the whole country, still went wrong. The totals stay within the one or two questions that two equal runs differ by. The notes were written after seeing these mistakes, so even a gain here would not have been independent proof. They stay on, because what they say is true and costs a line.
+* **The semantic model did not help the small model.** Without the notes, the two `semantic` runs differ from each other by one question per set, and `schema` differs from them by at most two, so this shows no gain and no clear loss. It did make the prompt longer and the answers slower (92 against 40 seconds per verified question). Whether the semantic model helps a stronger model on the hard questions has not been measured: the frontier model has not been run on them yet.
 * **Cost:** the run used 1.96 million input and 80 thousand output tokens, about $4.70 at $2 and $10 per million tokens, or 6 to 7 cents per question.
 
 ## Security
