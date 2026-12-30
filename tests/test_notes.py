@@ -5,7 +5,7 @@ from fakes import ScriptedLLM
 from analyst.agent import AnalystAgent
 from analyst.data import DataStore
 from analyst.llm import ToolCall
-from analyst.notes import filters
+from analyst.notes import Note, filters, notes_for
 from analyst.semantic import SemanticModel
 from analyst.tools import AnalysisSession
 
@@ -48,3 +48,11 @@ def test_every_note_in_the_demo_model_is_about_existing_values(store):
     for note in SemanticModel.load().notes:
         for value in note.values:
             assert any(store.run_sql(f"SELECT 1 FROM {t} WHERE CAST({note.column} AS VARCHAR) = '{value}'").frame.size for t in note.tables), value
+
+
+def test_a_year_stored_as_a_decimal_still_gets_its_note():
+    store = DataStore()
+    store.add_dataframe("yearly", pd.DataFrame({"year": [2025.0, 2026.0, None], "v": [1, 2, 3]}))  # an empty cell makes the column decimal
+    sql = "SELECT year, v FROM yearly"
+    known = [Note("2026 is not complete.", ("yearly",), "year", ("2026",))]
+    assert notes_for(store, sql, store.run_sql(sql).frame, known) == ["2026 is not complete."]

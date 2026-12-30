@@ -107,6 +107,6 @@ def notes_for(store: DataStore, sql: str, frame: pd.DataFrame, known: Iterable[N
         for column in frame.columns:
             seen.setdefault(str(column).lower(), set()).update(str(v) for v in frame[column])
     for note in known:
-        if tables & set(note.tables) and seen.get(note.column, set()) & set(note.values):
+        if tables & set(note.tables) and any(_same(value, sorted(seen.get(note.column, ()))) for value in note.values):
             notes.append(note.text)
     return notes
