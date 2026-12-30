@@ -36,6 +36,11 @@ def _inline(text: str) -> str:
     return re.sub(r"(?<![\w*])\*([^*\s][^*]*)\*(?![\w*])", r"<em>\1</em>", text)
 
 
+def _cells(row: str) -> list[str]:
+    """The cells of a table row; an escaped pipe belongs to the text."""
+    return [cell.replace(r"\|", "|") for cell in re.split(r"(?<!\\)\|", re.sub(r"^\||(?<!\\)\|$", "", row))]
+
+
 def markdown(text: str) -> str:
     """The Markdown that answers use: paragraphs, headings, lists and tables. No links, images or raw HTML."""
     out: list[str] = []
@@ -59,7 +64,7 @@ def markdown(text: str) -> str:
             while i < len(lines) and lines[i].strip().startswith("|"):
                 rows.append(lines[i].strip())
                 i += 1
-            cells = [[_inline(c.strip()) for c in row.strip("|").split("|")] for row in rows]
+            cells = [[_inline(c.strip()) for c in _cells(row)] for row in rows]
             head = "".join(f"<th>{c}</th>" for c in cells[0])
             body = "".join("<tr>" + "".join(f"<td>{c}</td>" for c in row) + "</tr>" for row in cells[1:])
             out.append(f'<div class="scroll"><table><tr>{head}</tr>{body}</table></div>')
@@ -82,9 +87,17 @@ def markdown(text: str) -> str:
     return "\n".join(out)
 
 
+def _value(v: float) -> str:
+    """Precise enough to check the answer against: six digits, or two decimals from a thousand up."""
+    if abs(v) < 1000:
+        return f"{v:,.6g}"
+    text = f"{v:,.2f}"
+    return text.rstrip("0").rstrip(".") if "." in text else text
+
+
 def _table(frame: pd.DataFrame) -> str:
     note = f"<p class='meta'>First {ROWS_SHOWN} of {len(frame):,} rows.</p>" if len(frame) > ROWS_SHOWN else ""
-    shown = frame.head(ROWS_SHOWN).to_html(index=False, border=0, escape=True, float_format=lambda v: f"{v:,.4g}" if abs(v) < 1000 else f"{v:,.1f}")
+    shown = frame.head(ROWS_SHOWN).to_html(index=False, border=0, escape=True, float_format=_value)
     return f'<div class="scroll">{shown}</div>{note}'
 
 
@@ -103,9 +116,7 @@ def build(turns: list[tuple[str, AgentResult]], session: AnalysisSession, model:
             parts.append(session.charts[chart].to_html(full_html=False, include_plotlyjs=not scripted, div_id=f"chart-{chart}"))
             scripted = True
         steps = []
-        for index, step in enumerate((s for s in result.steps if s.ok and s.tool != "describe_table"), 1):
-            if step.tool == "make_chart":
-                continue
+        for index, step in enumerate((s for s in result.steps if s.ok and s.tool not in ("describe_table", "make_chart")), 1):
             language = "SQL" if step.tool == "query_database" else "Python"
             outcome = _table(session.results[step.result_id].frame) if step.result_id else f"<pre>{html.escape(step.output[:4000])}</pre>"
             label = f" (result {step.result_id})" if step.result_id else ""

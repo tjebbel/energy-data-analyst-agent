@@ -1,4 +1,5 @@
 """The report for someone who did not run the app, and the first draft of a semantic model."""
+import pandas as pd
 import pytest
 import yaml
 from fakes import ScriptedLLM, answer, call
@@ -7,7 +8,7 @@ from analyst.agent import AnalystAgent
 from analyst.cli import main
 from analyst.data import DataStore
 from analyst.draft import draft_model
-from analyst.report import build, markdown
+from analyst.report import _table, build, markdown
 from analyst.semantic import SemanticModel
 from analyst.tools import AnalysisSession
 
@@ -50,6 +51,25 @@ def test_report_warns_about_numbers_without_a_source(analysis):
 def test_markdown_subset():
     assert markdown("# Title\n1. one\n2. two\n\ntext *so* 2 * 3 * 4") == "<h3>Title</h3>\n<ol>\n<li>one</li>\n<li>two</li>\n</ol>\n<p>text <em>so</em> 2 * 3 * 4</p>"
     assert "<a" not in markdown("[click](javascript:alert(1))")
+    assert "<td>x | y</td><td>2</td></tr>" in markdown("| a | b |\n|---|---|\n| x \\| y | 2 |")
+
+
+def test_report_values_are_precise_enough_to_check():
+    page = _table(pd.DataFrame({"v": [999.96, 123.456, 1234.56, 2500000.0, 0.000012345, float("inf")]}))
+    for shown in ("999.96", "123.456", "1,234.56", "2,500,000", "1.2345e-05", "inf"):
+        assert f"<td>{shown}</td>" in page, shown
+
+
+def test_report_numbers_the_calculations_without_gaps(store):
+    script = ScriptedLLM([
+        call("query_database", sql="SELECT zone_name, negative_price_hours FROM zone_year WHERE year = 2025", purpose="first"),
+        call("make_chart", result_id="r1", kind="bar", x="zone_name", y=["negative_price_hours"], title="Hours", subtitle="s"),
+        call("query_database", sql="SELECT count(*) AS n FROM zone_year", purpose="second"),
+        answer("Done."),
+    ])
+    session = AnalysisSession(store)
+    page = build([("q", AnalystAgent(script, session).ask("q"))], session, "m")
+    assert "1. first" in page and "2. second" in page and "2 calculations" in page
 
 
 @pytest.fixture()
