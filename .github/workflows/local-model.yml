@@ -19,6 +19,7 @@ jobs:
       fail-fast: false
       matrix:
         questions: [verified, hard]
+        config: [schema, semantic]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
@@ -33,12 +34,12 @@ jobs:
           OLLAMA_CONTEXT_LENGTH=16384 OLLAMA_NUM_PARALLEL=1 OLLAMA_KEEP_ALIVE=-1 nohup ollama serve > ollama.log 2>&1 &
           for i in $(seq 30); do curl -sf http://localhost:11434/api/version && break; sleep 2; done
           ollama pull qwen2.5:7b
-      - run: analyst eval --questions ${{ matrix.questions }} --configs semantic --out eval-local
+      - run: analyst eval --questions ${{ matrix.questions }} --configs ${{ matrix.config }} --out eval-local
         env:
           LLM_PROVIDER: ollama
       - run: cat eval-local/results.md | tee -a "$GITHUB_STEP_SUMMARY"
       - if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: results-${{ matrix.questions }}
+          name: results-${{ matrix.questions }}-${{ matrix.config }}
           path: eval-local/
