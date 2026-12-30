@@ -90,7 +90,16 @@ How to read this:
 * **Correct is not the same as well written.** In roughly half of the 72 answers, the agent talked about its own checking: "my earlier answer", "the figure you flagged", "corrected answer". The user never saw that earlier answer. It came from the number check, which sends unverified figures back to the model. The check now asks for a clean final answer that leaves its own work out. A rerun of the `semantic` configuration the same day again scored 24 of 24, and the number of such answers fell from 14 to 1 ([`eval/clean_answers/`](eval/clean_answers/results.json)). The table above was recorded before the change.
 * **The number check still flagged 10 of the 72 answers** after that second round. Some are harmless, such as the "22" in "2021-22" or the "37" in a table description. They have not all been sorted into slips and false alarms.
 * **An earlier run found an error in the data.** On 25 December the same model scored 95%, 100% and 95% on 20 questions and an older dataset of 37 zones. Both misses were the checker's: it looked for the digit 7 where the agent wrote "Seven", and it now accepts number words. More important, one verified value was wrong. The table stored one slope for all of Europe (-0.0113) in a column labelled as fitted per zone. The agent repeated it, but also refitted the line and reported -0.0161 for the Netherlands. The column is now fitted per zone, a test refits it, and -0.0161 is the correct value. Verified queries are only as good as the check behind them: the SQL had been checked, the column had not.
-* **A free local model shows what the frontier model hides.** On 29 December the open model `qwen2.5:7b` ran the same questions through Ollama on a GitHub machine, with the semantic model in the prompt ([workflow](.github/workflows/local-model.yml), results in [`eval/local-model/`](eval/local-model/verified.md)). It answered 19 of the 24 verified questions correctly (79%) and 5 of the 14 hard ones (36%), with an error in 25% and 43% of its tool calls and about two minutes per question on a CPU. On the hard set it mostly misses the catch: it does not say that Spain is missing from the data, or that 2026 is a partial year when comparing it with 2025. So the hard questions do separate models, the verified set is not trivial for a small one, and a local model is not a safe default for this agent. The frontier model has not been run on the hard set yet, and `schema` was not run locally, so this still does not show what the semantic model adds.
+* **A free local model shows what the frontier model hides.** On 29 and 30 December the open model `qwen2.5:7b` ran the same questions through Ollama on a GitHub machine ([workflow](.github/workflows/local-model.yml), results in [`eval/local-model/`](eval/local-model)):
+
+  | Prompt | Verified (24) | Hard (14) |
+  |---|---|---|
+  | `schema`, tables and columns only | 20 (83%) | 4 (29%) |
+  | `semantic`, first run | 19 (79%) | 5 (36%) |
+  | `semantic`, second run | 18 (75%) | 4 (29%) |
+
+  On the hard set it mostly misses the catch, for example that 2026 is a partial year. So the hard questions are hard for a small model, and a local model is not a safe default for this agent.
+* **The semantic model did not help the small model.** The two `semantic` runs differ from each other by one question per set, and `schema` differs from them by at most two, so this shows no gain and no clear loss. It did make the prompt longer and the answers slower (92 against 40 seconds per verified question). Whether the semantic model helps a stronger model on the hard questions has not been measured: the frontier model has not been run on them yet.
 * **Cost:** the run used 1.96 million input and 80 thousand output tokens, about $4.70 at $2 and $10 per million tokens, or 6 to 7 cents per question.
 
 ## Security
@@ -132,7 +141,7 @@ analyst ask "Which customers bought most last year?" --db shop.sqlite --semantic
 
 Charts from the command line are saved as HTML in `charts/`. `--report answer.html`, or **Save as report** in the app, writes one file with the answer, the charts and every query and calculation behind them. It opens in any browser without a connection, so a colleague can check the numbers without the app.
 
-For your own data, a semantic model is optional but helps. Let the tool write the first draft:
+For your own data, a semantic model is optional. It records what a schema cannot say, such as which of two revenue columns to use; the demo evaluation has not shown a gain from it. Let the tool write the first draft:
 
 ```bash
 analyst draft-model --csv sales.csv --csv customers.csv --out my_model.yaml
@@ -152,7 +161,7 @@ Set `LLM_PROVIDER` in `.env`:
 
 Ollama reads only 4,096 tokens of a prompt by default and drops the rest without saying so; this app sends more. Start it with a larger window: `OLLAMA_CONTEXT_LENGTH=16384 ollama serve`. The app warns when a prompt was probably cut.
 
-`LLM_MODEL` overrides the default model. Smaller local models make more SQL mistakes; the error loop, the semantic model and the number check catch many of them, and `analyst eval` tells you how many.
+`LLM_MODEL` overrides the default model. Smaller local models make more SQL mistakes; the error loop and the number check catch some of them, and `analyst eval` tells you how many.
 
 ## Questions to try
 
