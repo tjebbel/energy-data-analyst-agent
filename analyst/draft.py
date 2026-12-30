@@ -15,14 +15,20 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
+from functools import lru_cache
 
+import duckdb
 import yaml
 
 from .data import DataStore, TableInfo, quote_table
 
 _NUMERIC = re.compile(r"^(TINYINT|SMALLINT|INTEGER|BIGINT|HUGEINT|U\w*INT\w*|FLOAT|DOUBLE|DECIMAL.*)$", re.IGNORECASE)
 _DATE = re.compile(r"^(DATE|TIMESTAMP.*)$", re.IGNORECASE)
-_AVERAGE = re.compile(r"(rate|ratio|share|pct|percent|price|avg|average|mean|median|index|score|margin|per_|_per|temperature|age$)", re.IGNORECASE)
+# Whole words: "rate" is also in "generated", and "age" in "usage". The second line is for names without separators: unitprice.
+_AVERAGE = re.compile(
+    r"^(rates?|ratios?|shares?|pct|percent|percentage|prices?|avg|average|mean|median|index|scores?|margins?|per|temperatures?|age)$"
+    r"|(ratio|pct|percent|percentage|price|margin|temperature)$"
+)
 _ID = re.compile(r"(^id$|_id$|^id_|code$|number$|_nr$|zip|postcode|phone|^year$|^month$|^week$|^day$|^quarter$)", re.IGNORECASE)
 _FLAG = re.compile(r"^(is|has)_|_flag$", re.IGNORECASE)
 
@@ -34,8 +40,21 @@ class Draft:
     queries: list[tuple[dict, str]] = field(default_factory=list)  # (query, result as text)
 
 
+def _is_average(column: str) -> bool:
+    words = re.sub(r"(?<=[a-z0-9])(?=[A-Z])", " ", column)  # UnitPrice -> Unit Price
+    return any(_AVERAGE.search(word) for word in re.split(r"[\W_\d]+", words.lower()) if word)
+
+
+@lru_cache(maxsize=1)
+def _keywords() -> frozenset[str]:
+    """Words that mean something in SQL, such as order and group: as a name they need quotes."""
+    with duckdb.connect() as con:
+        return frozenset(w for (w,) in con.execute("SELECT keyword_name FROM duckdb_keywords() WHERE keyword_category <> 'unreserved'").fetchall())
+
+
 def _quoted(column: str) -> str:
-    return '"' + column.replace('"', '""') + '"' if not re.fullmatch(r"[a-z_][a-z0-9_]*", column) else column
+    plain = re.fullmatch(r"[a-z_][a-z0-9_]*", column) and column not in _keywords()
+    return column if plain else '"' + column.replace('"', '""') + '"'
 
 
 def _one(store: DataStore, sql: str) -> dict:
@@ -47,7 +66,8 @@ def _words(name: str) -> str:
 
 
 def _table(store: DataStore, info: TableInfo, draft: Draft) -> None:
-    table = quote_table(info.name) if not re.fullmatch(r"[a-z_][a-z0-9_.]*", info.name) else info.name
+    plain = all(_quoted(part) == part for part in info.name.split("."))
+    table = info.name if plain else quote_table(info.name)
     dates, groups, sums, averages = [], [], [], []
     if info.rows == 0:
         draft.rules.append(f"{info.name} is empty.")
@@ -66,9 +86,9 @@ def _table(store: DataStore, info: TableInfo, draft: Draft) -> None:
             dates.append((column, facts["low"], facts["high"]))
         elif _ID.search(column) or _FLAG.search(column) or (numeric and kinds <= 2):
             continue
-        elif numeric and not (kinds == info.rows and dtype.upper().endswith("INT") and int(facts["high"]) - int(facts["low"]) == kinds - 1):
+        elif numeric and not (kinds == info.rows and "INT" in dtype.upper() and int(facts["high"]) - int(facts["low"]) == kinds - 1):
             low, high = float(facts["low"]), float(facts["high"])
-            is_average = bool(_AVERAGE.search(column))
+            is_average = _is_average(column)
             (averages if is_average else sums).append(column)
             unit = "ratio (show as %)" if is_average and 0 <= low and high <= 1.5 else "CHECK: unit"
             draft.metrics.append({

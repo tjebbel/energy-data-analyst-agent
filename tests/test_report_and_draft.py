@@ -108,3 +108,24 @@ def test_draft_model_on_the_demo_data_runs(store):
     raw = yaml.safe_load(draft_model(store))
     assert any("zone_year and zone_month share zone" in rule or "zone_month and zone_year share zone" in rule for rule in raw["rules"])
     assert not any(m["name"] == "total_solar_capture_rate" for m in raw["metrics"])  # rates are averaged, not summed
+
+
+def test_draft_model_reads_column_names_by_the_word():
+    store = DataStore()
+    n = range(1, 7)
+    store.add_dataframe("plants", pd.DataFrame({
+        "electricity_generated_mwh": [100.0, 250, 300, 120, 90, 70], "energy_usage": [10.0, 20, 30, 40, 55, 60],
+        "interest_rate": [0.1, 0.2, 0.3, 0.1, 0.5, 0.6], "UnitPrice": [1.5, 2, 3, 4, 5, 9], "unitprice2": [1.5, 2, 3, 4, 5, 8],
+        "eur_per_mwh": [40.0, 50, 60, 70, 80, 95], "row": pd.array(list(n), dtype="int32"),
+    }))
+    names = {m["name"] for m in yaml.safe_load(draft_model(store))["metrics"]}
+    assert names == {"total_electricity_generated_mwh", "total_energy_usage", "average_interest_rate", "average_unitprice", "average_unitprice2", "average_eur_per_mwh"}
+
+
+def test_draft_model_quotes_names_that_are_sql_words():
+    store = DataStore()
+    store.add_dataframe("order", pd.DataFrame({"group": ["a", "b", "a"], "order": [1.5, 2.5, 9.0]}))
+    raw = yaml.safe_load(draft_model(store))
+    assert raw["metrics"][0]["expr"] == 'sum("order")'
+    for query in raw["draft_queries"]:
+        assert len(store.run_sql(query["sql"]).frame)  # every drafted query runs
