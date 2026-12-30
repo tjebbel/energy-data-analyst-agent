@@ -12,6 +12,14 @@ It ships with six tables: power prices, the value of solar and battery revenue f
 >
 > The agent queries `zone_year`, ranks the 15 zones, draws a bar chart with the Netherlands in orange, and answers with the numbers and the result ids they came from. Click **How I got this** to see every SQL query and Python cell.
 
+**In short**
+
+| Question | Answer so far |
+|---|---|
+| How often is it right? | A frontier model answered all 24 verified questions correctly; a free 7B model 18 to 20 of them, and 4 or 5 of 14 [hard ones](#measured-results) |
+| Does the semantic model help? | No gain measured yet. The hard questions still have to be run with a frontier model |
+| Is it safe to run model-written code? | On macOS the kernel keeps that code away from your files and the network; for more than one user, use the Docker executor ([security](#security)) |
+
 ## What makes it more than a demo
 
 | Problem with AI analysts | What this project does | Where |
