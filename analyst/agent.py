@@ -36,6 +36,7 @@ SYSTEM_PROMPT = """You are an expert data analyst for energy-market and investme
 - Lead with the direct answer in one or two sentences.
 - Then the key numbers with units, and what they mean for an investor or analyst.
 - Every number you write must appear in a tool result. Compute differences, ratios and percentages with run_python, not in your head.
+- If a result came with notes under "Important for your answer", say what they mean for this question.
 - Mention caveats (partial years, modelled values) and the result ids and charts you used, e.g. (r2, chart c1).
 - Answer in the language of the question."""
 
@@ -82,6 +83,7 @@ class AnalystAgent:
         self.check_numbers = check_numbers
         self.history_turns = history_turns
         self.semantic = semantic
+        session.notes = tuple(semantic.notes) if semantic else ()
         self.examples = examples
         self.exclude_examples = frozenset(exclude_examples)
         self.history: list[Message] = []

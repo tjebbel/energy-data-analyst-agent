@@ -21,6 +21,8 @@ from pathlib import Path
 
 import yaml
 
+from .notes import Note
+
 DEMO_MODEL = Path(__file__).resolve().parent.parent / "data" / "demo" / "semantic_model.yaml"
 
 _WORD = re.compile(r"[a-z0-9]+")
@@ -60,6 +62,7 @@ class SemanticModel:
     rules: list[str]
     metrics: list[Metric]
     verified_queries: list[VerifiedQuery]
+    notes: list[Note] = field(default_factory=list)  # caveats that travel with a query result (notes.py)
 
     @classmethod
     def load(cls, path: Path | str = DEMO_MODEL) -> SemanticModel:
@@ -69,10 +72,11 @@ class SemanticModel:
             VerifiedQuery(q["name"], q["question"].strip(), q["sql"].strip(), q.get("check", {}), bool(q.get("onboarding", False)))
             for q in raw.get("verified_queries", [])
         ]
+        notes = [Note(n["text"], tuple(t.lower() for t in n["tables"]), n["column"].lower(), tuple(map(str, n["values"]))) for n in raw.get("notes", [])]
         names = [q.name for q in queries]
         if len(names) != len(set(names)):
             raise ValueError("verified query names must be unique")
-        return cls(raw["name"], raw.get("description", "").strip(), list(raw.get("rules", [])), metrics, queries)
+        return cls(raw["name"], raw.get("description", "").strip(), list(raw.get("rules", [])), metrics, queries, notes)
 
     # ------------------------------------------------------------------ prompt text
 

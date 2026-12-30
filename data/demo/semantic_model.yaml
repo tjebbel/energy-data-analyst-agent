@@ -23,6 +23,17 @@ rules:
   - Battery figures are modelled for a 2-hour battery with one cycle a day and 88% round-trip efficiency, on day-ahead prices only (no balancing or ancillary revenue).
   - Money is in EUR; prices in EUR/MWh; battery revenue in EUR per MW of power per year.
 
+# Caveats that are attached to a query result when the query is about one of these values.
+notes:
+  - tables: [zone_year, zone_month, battery_arbitrage, solar_cannibalisation]
+    column: year
+    values: [2026]
+    text: 2026 is a partial year, the data stops in mid-November. Say so, and do not compare its totals or counts with a full year as if they were equal.
+  - tables: [zone_year, zone_month, battery_arbitrage, solar_cannibalisation]
+    column: zone
+    values: [IT-North, NO2, SE4]
+    text: This is one bidding zone (IT-North, NO2 or SE4), not the whole country. Say that it is not a national average.
+
 metrics:
   - name: average_price
     table: zone_year (zone_month for months)

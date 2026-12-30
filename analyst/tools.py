@@ -15,6 +15,7 @@ import plotly.graph_objects as go
 from .charts import KINDS, make_chart
 from .data import DataStore, quote_table
 from .llm import Tool, ToolCall
+from .notes import Note, notes_for
 from .sandbox import run_python
 
 PREVIEW_ROWS = 25
@@ -128,6 +129,7 @@ class AnalysisSession:
         self.store = store
         self.sql_timeout_s = sql_timeout_s
         self.python_timeout_s = python_timeout_s
+        self.notes: tuple[Note, ...] = ()  # set by the agent from the semantic model
         self.results: dict[str, StoredResult] = {}
         self.charts: dict[str, go.Figure] = {}
         self.steps: list[Step] = []
@@ -169,6 +171,12 @@ class AnalysisSession:
         rid = self._store(outcome.frame, args.get("purpose", "query result"))
         note = " Only the first 10,000 rows were kept." if outcome.truncated else ""
         output = f"Result {rid}: {preview(outcome.frame)}{note}"
+        try:
+            remarks = notes_for(self.store, sql, outcome.frame, self.notes)
+        except Exception:  # a note is an extra: never lose a good result over it
+            remarks = []
+        if remarks:
+            output += "\nImportant for your answer:\n" + "\n".join(f"- {remark}" for remark in remarks)
         return self._log("query_database", args.get("purpose", ""), sql, output, True, result_id=rid)
 
     def _run_python(self, args: dict[str, Any]) -> str:

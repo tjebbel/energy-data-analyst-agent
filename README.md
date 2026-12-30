@@ -41,6 +41,7 @@ flowchart TD
 |---|---|---|
 | Agent orchestrator | [`analyst/agent.py`](analyst/agent.py) | Tool-calling loop: the LLM picks a tool, sees the result, decides the next step (max 10) |
 | Semantic model | [`analyst/semantic.py`](analyst/semantic.py) | Metric definitions and rules in the prompt; the three verified queries most similar to the question as examples |
+| Notes with a result | [`analyst/notes.py`](analyst/notes.py) | Code reads the query: a filter on a value that is not in the data, a partial year, or one zone that stands for part of a country comes back as a note next to the numbers |
 | Report and draft | [`analyst/report.py`](analyst/report.py), [`analyst/draft.py`](analyst/draft.py) | An analysis as one HTML file with its calculations; a first draft of a semantic model from the data |
 | Query database | [`analyst/data.py`](analyst/data.py) | Every source becomes a DuckDB table. Only single `SELECT` statements on loaded tables, checked on the parsed query; the connection itself has no file or URL access; 30 s timeout, row limit |
 | Run code | [`analyst/sandbox.py`](analyst/sandbox.py) | Python away from the app, with layered limits (see Security) |
@@ -201,7 +202,7 @@ The Dutch line in this data falls 1.6 points per point of solar share. That is t
 ## Tests
 
 ```bash
-pytest          # 122 tests, no API key needed
+pytest          # 127 tests, no API key needed
 ruff check .
 ```
 
