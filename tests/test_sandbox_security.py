@@ -10,7 +10,7 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
-from analyst.sandbox import Limits, docker_command, run_python
+from analyst.sandbox import Limits, docker_command, os_sandbox, os_sandbox_problem, run_python, seatbelt_profile
 
 FRAME = pd.DataFrame({"zone": ["NL", "NL", "DE-LU", "DE-LU"], "year": [2024, 2025, 2024, 2025], "hours": [458, 584, 457, 573]})
 
@@ -166,3 +166,32 @@ def test_a_forged_status_file_cannot_pass_the_output_limits():
     code = FORGED.format(content=table).replace("os._exit(0)", "open('result.parquet', 'w').write('junk')\nos._exit(0)")
     result = run_python(code, {"r1": FRAME}, timeout_s=20, executor="process")
     assert not result.ok and "could not be read" in result.error
+
+
+def test_macos_profile_denies_first_and_then_allows_the_folder(tmp_path):
+    profile = seatbelt_profile(tmp_path)
+    assert "(deny network*)" in profile and f'(subpath "{os.path.realpath(tmp_path)}")' in profile
+    assert profile.index('(deny file-read-data (subpath "/Users")') < profile.index("(allow file-read-data") < profile.rindex("(deny file-read-data")
+    if sys.platform != "darwin":
+        assert not os_sandbox()  # other systems keep the audit hook only
+
+
+on_macos = pytest.mark.skipif(sys.platform != "darwin" or os.environ.get("ANALYST_SANDBOX") == "docker", reason="needs macOS sandbox-exec")
+
+
+@on_macos
+def test_macos_kernel_sandbox_is_in_use():
+    assert os_sandbox(), os_sandbox_problem()
+
+
+@on_macos
+@pytest.mark.parametrize("code", [
+    "import pyarrow as pa\nprint(pa.OSFile({secret!r}).read())",  # native code: the audit hook never sees these
+    "import pyarrow.csv as csv\nprint(csv.read_csv({secret!r}))",
+    "import pyarrow as pa\npa.OSFile({written!r}, 'wb').write(b'x')",
+])
+def test_native_code_cannot_leave_the_folder_on_macos(tmp_path, code):
+    secret, written = tmp_path / "secret.csv", tmp_path / "written.txt"
+    secret.write_text("key\nvalue-from-outside\n")
+    result = run_python(code.format(secret=str(secret), written=str(written)), {"r1": FRAME}, timeout_s=60, executor="process")
+    assert not result.ok and "value-from-outside" not in result.stdout + (result.value or "") and not written.exists()

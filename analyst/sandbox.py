@@ -10,8 +10,11 @@ code never runs in the app process. Two executors:
   - a PEP 578 audit hook that blocks starting processes, opening sockets, loading native libraries
     with ctypes, and reading, listing, writing or deleting anything outside the folder. The only
     files it may read elsewhere are Python itself, its packages and the time zone database.
-  Audit hooks are a tripwire, not a security boundary (native code can bypass them); this executor
-  is meant for a single user on their own machine.
+  Audit hooks are a tripwire, not a security boundary: native code can bypass them, for example
+  ``pyarrow.OSFile(path)``. On macOS the child therefore also runs under ``sandbox-exec``, where the
+  kernel denies network access and file access outside the folder, the Python installation and system
+  folders. On Linux and Windows there is no such second layer: this executor is then meant for a single
+  user on their own machine.
 
 ``docker``: the same runner inside a container with no network, a read-only root filesystem, no
   capabilities, and memory, CPU and process limits. Use it whenever other people can send questions.
@@ -24,12 +27,14 @@ and returns output by printing or by assigning ``result``.
 from __future__ import annotations
 
 import json
+import logging
 import math
 import os
 import subprocess
 import sys
 import tempfile
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 
 import pandas as pd
@@ -194,6 +199,78 @@ def _child_env(workdir: Path) -> dict[str, str]:
     return env
 
 
+log = logging.getLogger("analyst")
+SANDBOX_EXEC = "/usr/bin/sandbox-exec"
+# Where people keep their files, other programs their temporary files, and external disks are mounted.
+_MAC_USER_DATA = ("/Users", "/Volumes", "/private/var/folders", "/private/tmp", "/private/var/tmp")
+
+
+def _python_roots() -> list[str]:
+    """Where this interpreter and its packages live: the only other folders the child has to read."""
+    roots = {os.path.realpath(p) for p in (sys.prefix, sys.exec_prefix, sys.base_prefix, sys.base_exec_prefix,
+                                           os.path.dirname(os.__file__), os.path.dirname(os.path.dirname(pd.__file__)))}
+    return sorted(root for root in roots if root != os.sep)
+
+
+def seatbelt_profile(workdir: Path) -> str:
+    """A macOS sandbox profile for the child: no network, and none of the user's files.
+
+    The kernel enforces it, so it also holds for native code (pyarrow, DuckDB) that the audit hook
+    cannot see. Later rules win. Reading file contents and listing folders is denied in home folders,
+    external disks and temporary folders, and then allowed again in the sandbox folder and the Python
+    installation. System folders stay readable: the interpreter does not start without them (a profile
+    that allowed only a list of system folders made Python abort at launch, on macOS 26).
+    """
+    quote = json.dumps  # a double-quoted string with backslash escapes, as the profile language reads it
+    work = os.path.realpath(workdir)
+    denied = " ".join(f"(subpath {quote(path)})" for path in _MAC_USER_DATA)
+    allowed = " ".join(f"(subpath {quote(path)})" for path in [work, *_python_roots()])
+    return "\n".join([
+        "(version 1)",
+        "(allow default)",
+        "(deny network*)",
+        "(deny file-write*)",
+        f'(allow file-write* (subpath {quote(work)}) (literal "/dev/null"))',
+        f"(deny file-read-data {denied})",
+        f"(allow file-read-data {allowed})",
+        r'(deny file-read-data (regex #"/\.env[^/]*$"))',  # a .env next to the virtual environment
+    ])
+
+
+@lru_cache(maxsize=1)
+def os_sandbox_problem() -> str:
+    """Why the child cannot run under macOS's sandbox-exec, or "" when it can. Tried once, with the real imports.
+
+    Apple marks sandbox-exec as deprecated but ships it, and its own tools use it. If it is missing, or
+    this Python cannot start under the profile (an unusual installation), the child runs as before with
+    the audit hook only, and a warning says so. ANALYST_OS_SANDBOX=0 switches it off.
+    """
+    if sys.platform != "darwin":
+        return "not macOS"
+    if os.environ.get("ANALYST_OS_SANDBOX", "1") == "0":
+        return "switched off with ANALYST_OS_SANDBOX=0"
+    if not os.path.exists(SANDBOX_EXEC):
+        return f"{SANDBOX_EXEC} is missing"
+    with tempfile.TemporaryDirectory(prefix="analyst_probe_") as tmp:
+        workdir = Path(tmp).resolve()
+        command = [SANDBOX_EXEC, "-p", seatbelt_profile(workdir), sys.executable, "-I", "-c",
+                   "import numpy, pandas, pyarrow.parquet, scipy.stats; open('probe.txt', 'w').write('ok')"]
+        try:
+            proc = subprocess.run(command, cwd=workdir, env=_child_env(workdir), capture_output=True, text=True, timeout=120)
+        except (OSError, subprocess.SubprocessError) as exc:
+            return f"sandbox-exec did not run: {exc}"
+        if proc.returncode != 0 or not (workdir / "probe.txt").exists():
+            return f"Python does not start under it (exit {proc.returncode}): {(proc.stderr or '').strip()[-1500:]}"
+    return ""
+
+
+def os_sandbox() -> bool:
+    problem = os_sandbox_problem()
+    if problem and sys.platform == "darwin" and "ANALYST_OS_SANDBOX" not in problem:
+        log.warning("macOS sandbox not used: %s", problem)
+    return not problem
+
+
 def docker_command(workdir: Path, timeout_s: float, limits: Limits, image: str | None = None) -> list[str]:
     """`docker run` for the runner: no network, read-only root, no capabilities, resource caps."""
     image = image or os.environ.get("ANALYST_SANDBOX_IMAGE", "analyst-sandbox:latest")
@@ -234,6 +311,8 @@ def run_python(
         else:
             payload = json.dumps({"cpu_s": math.ceil(timeout_s) + 5, "file_mb": limits.file_mb, "memory_mb": limits.memory_mb, "guard": limits.guard})
             command = [sys.executable, "-I", str(workdir / "runner.py"), str(workdir), payload]
+            if os_sandbox():  # macOS: the kernel keeps the child in its folder and off the network
+                command = [SANDBOX_EXEC, "-p", seatbelt_profile(workdir), *command]
             env = _child_env(workdir)
         try:
             proc = subprocess.run(command, cwd=workdir, env=env, capture_output=True, text=True, timeout=timeout_s + (30 if executor == "docker" else 0))
